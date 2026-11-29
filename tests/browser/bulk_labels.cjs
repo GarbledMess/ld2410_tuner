@@ -143,7 +143,7 @@ module.exports = async function testBulkLabels(page) {
   );
   assert.deepEqual(
     await card.locator('[data-role="bulk-state"] option').allInnerTexts(),
-    ["Present", "Empty", "Unknown (don't learn)", "Remove labels"],
+    ["Present", "Empty", "Exclude", "Remove labels"],
   );
   const sent = () =>
     page.evaluate(() =>

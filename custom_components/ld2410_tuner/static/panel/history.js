@@ -1,11 +1,11 @@
 // The one set of names for a presence status, wherever one is shown or chosen. An explicit
-// Unknown is a label of its own: it keeps the period out of learning, automatic estimates
+// Unknown (shown as Exclude) is a label of its own: it keeps the period out of learning, automatic estimates
 // included. Taking labels off ("unlabelled") is not a status, so it is only ever offered
 // where a range is labelled (RANGE_STATUS_NAMES).
 export const STATUS_NAMES = {
   present: "Present",
   not_present: "Empty",
-  unknown: "Unknown (don't learn)",
+  unknown: "Exclude",
 };
 export const RANGE_STATUS_NAMES = {
   ...STATUS_NAMES,
@@ -125,7 +125,7 @@ export const panelHistory = {
         <button type="button" data-action="history-remove" ${ui.edit ? "" : "hidden"}>Remove label</button>
         <button type="button" data-action="history-new">New period</button>
       </div>
-      <p class="muted">Saving replaces labels in the chosen range. Unknown (don't learn) keeps that range out of learning, automatic estimates included. Remove labels leaves it unlabelled, so stored automatic estimates can be used again.</p>`;
+      <p class="muted">Saving replaces labels in the chosen range. Exclude (an explicit Unknown) keeps that range out of learning, automatic estimates included. Remove labels leaves it unlabelled, so stored automatic estimates can be used again.</p>`;
   },
 
   _historySegmentsHtml(periods, bounds) {

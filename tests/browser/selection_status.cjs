@@ -26,7 +26,7 @@ module.exports = async function testSelectionStatus(page) {
     await toolbar
       .locator('[data-role="selection-state"] option')
       .allInnerTexts(),
-    ["Present", "Empty", "Unknown (don't learn)", "Remove labels"],
+    ["Present", "Empty", "Exclude", "Remove labels"],
   );
   const apply = toolbar.locator('[data-action="selection-apply"]');
   assert.equal(await apply.innerText(), "Label time range");
