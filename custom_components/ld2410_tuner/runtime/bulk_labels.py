@@ -42,7 +42,8 @@ def _chosen(runtime, device_ids, group_ids):
 
 
 async def label_several(runtime, device_ids, group_ids, start, end, state):
-    """Label ``[start, end)`` ``state`` on every room, zone and radar chosen."""
+    """Label ``[start, end)`` ``state`` on every room, zone and radar chosen (``REMOVE_LABEL``:
+    take each one's own manual labels off it, as its own chart's "Remove labels" does)."""
     chosen = _chosen(runtime, device_ids, group_ids)
     labels.validate_history_range(start, end, state)
     for group_id in chosen["group_ids"]:

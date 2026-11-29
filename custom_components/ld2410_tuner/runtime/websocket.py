@@ -5,13 +5,15 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant.components import websocket_api
 
-from ..const import DOMAIN, TRAINING_STATES
+from ..const import DOMAIN, RANGE_STATES, TRAINING_STATES
 from ..worker.supervisor import Busy, Closed
 
 
 def _websocket_routes():
     device = {vol.Required("device_id"): str}
     state = {vol.Required("state"): vol.In(TRAINING_STATES)}
+    # Labelling a range may also clear it ("unlabelled"); the live label cannot.
+    range_state = {vol.Required("state"): vol.In(sorted(RANGE_STATES))}
     return [
         (
             "snapshot",
@@ -175,7 +177,7 @@ def _websocket_routes():
             {
                 vol.Optional("device_ids", default=list): [str],
                 vol.Optional("group_ids", default=list): [str],
-                **state,
+                **range_state,
                 vol.Required("start"): vol.Coerce(float),
                 vol.Required("end"): vol.Coerce(float),
             },
@@ -319,7 +321,7 @@ def _websocket_routes():
             "label_history",
             {
                 **device,
-                **state,
+                **range_state,
                 vol.Required("start"): vol.Coerce(float),
                 vol.Required("end"): vol.Coerce(float),
             },
@@ -336,7 +338,7 @@ def _websocket_routes():
                 vol.Required("label_end"): vol.Coerce(float),
                 vol.Required("start"): vol.Coerce(float),
                 vol.Required("end"): vol.Coerce(float),
-                vol.Required("state"): vol.In(["present", "not_present", "unknown", "unlabelled"]),
+                **range_state,
                 vol.Required("revision"): vol.Coerce(int),
             },
             "edit_history_label",
@@ -348,7 +350,7 @@ def _websocket_routes():
             "label_room_range",
             {
                 vol.Required("group_id"): str,
-                **state,
+                **range_state,
                 vol.Required("start"): vol.Coerce(float),
                 vol.Required("end"): vol.Coerce(float),
             },
@@ -365,7 +367,7 @@ def _websocket_routes():
                 vol.Required("label_end"): vol.Coerce(float),
                 vol.Required("start"): vol.Coerce(float),
                 vol.Required("end"): vol.Coerce(float),
-                vol.Required("state"): vol.In(["present", "not_present", "unknown", "unlabelled"]),
+                **range_state,
                 vol.Required("revision"): vol.Coerce(int),
             },
             "edit_room_label",

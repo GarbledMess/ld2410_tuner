@@ -86,7 +86,7 @@ older model are marked and must be learned again before they can be applied.
    pets and background activity.
 3. **Label presence.** Mark it **Present** while people walk, sit, and sit very still in
    the places that matter. Several sessions on different days are worth far more than
-   one walk past the sensor. Use **Unknown** for anything you are not sure about.
+   one walk past the sensor. Use **Exclude** for anything you are not sure about.
 4. **Learn.** Press **Learn thresholds** on a radar (or learn a room together). Learning
    needs at least five minutes of each state.
 5. **Review and apply.** Read the report in **Recommendations**, then press **Apply
@@ -122,8 +122,12 @@ Long-running actions show a named spinner and lock conflicting controls on that 
 
 ## Labelling
 
-There are three statuses everywhere: **Present**, **Empty** and **Unknown**. Unknown
-excludes a period from learning, including any automatic guess for it.
+There are three statuses everywhere: **Present**, **Empty** and **Exclude**.
+Exclude is a label of its own: it keeps a period out of learning, including any automatic
+guess for it. To undo a label instead, choose **Remove labels** wherever you label a time
+range. The range is then left with no manual label, so automatic guesses can be used there
+again. Labels that cross the range's edges are trimmed or split, so time outside it keeps
+its label.
 
 - **Now:** in a radar's or room's **Current presence label**, choose a status and how
   long it should last, so a forgotten label does not run on.
@@ -165,7 +169,7 @@ set of thresholds.
 You can label a room or zone directly. For any room or zone, the first of these that
 applies decides whether it was occupied:
 
-1. A human label on that room or zone (an explicit Unknown stops the fallbacks).
+1. A human label on that room or zone (an explicit Exclude stops the fallbacks).
 2. An implied label: a Present zone makes its area Present; an Empty area makes its
    zones Empty.
 3. Its member zones.
@@ -247,7 +251,7 @@ The **Recommendations** section shows the device-wide report, the gate table, an
 The colour is advice only: you can still apply a red result, and a green one is not a
 guarantee for the room. **Periods driving this result** lists the recorded stretches
 that cost the most, each with **Review on graph** to open it in History. Usually that
-is a mislabelled period (fix it, or mark it Unknown) or genuinely overlapping signals
+is a mislabelled period (fix it, or mark it Exclude) or genuinely overlapping signals
 (a pet, a fan) that no static threshold can separate.
 
 ### Saved results

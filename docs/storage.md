@@ -95,7 +95,7 @@ continues one already there) and leaves the current files where they are.
 **Record data** is per radar. New radars start off; existing ones keep recording until
 paused. Pausing stops history, histogram updates and automatic training evidence, closes
 the current live label and skips the radar overnight. Existing recordings stay
-available. Re-enabling starts with an Unknown label.
+available. Re-enabling starts with no live label.
 
 ## Retention
 

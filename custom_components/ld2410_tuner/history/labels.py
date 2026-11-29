@@ -12,6 +12,8 @@ from ..const import (
     HISTORY_KEYS,
     HISTORY_LABELS_MAX,
     MAX_HISTOGRAM_COUNT,
+    RANGE_STATES,
+    REMOVE_LABEL,
     TRAINING_STATES,
 )
 from ..presence import reference_training, references
@@ -50,9 +52,13 @@ def compact_labels(labels: list[dict[str, Any]], key=None) -> list[dict[str, Any
 
 
 def apply_range(labels, start, end, state, source="manual"):
-    """Return ``labels`` with ``[start, end)`` set to ``state``, keeping outer parts."""
+    """Return ``labels`` with ``[start, end)`` set to ``state``, keeping outer parts.
+
+    ``REMOVE_LABEL`` leaves the range with no label: labels overlapping it are cut back to the
+    parts outside it (split when they cross both ends), and nothing takes their place."""
     result = _preserved_labels(labels, start, end)
-    result.append({"start": start, "end": end, "state": state, "source": source})
+    if state != REMOVE_LABEL:
+        result.append({"start": start, "end": end, "state": state, "source": source})
     return result
 
 
@@ -61,15 +67,14 @@ def replace_label(labels, original_start, original_end, start, end, state):
     # Remove the original boundaries before applying the replacement. Shrinking or
     # moving a period must not silently leave its former label behind.
     result = _preserved_labels(labels, original_start, original_end)
-    if state != "unlabelled":
-        result = apply_range(result, start, end, state)
-    return result
+    return apply_range(result, start, end, state)
 
 
 async def label_history_range(
     runtime, device_id: str, start: float, end: float, state: str
 ) -> dict[str, Any]:
-    """Apply a retrospective manual label to historical samples in a time range."""
+    """Apply a retrospective manual label to historical samples in a time range
+    (``REMOVE_LABEL``: take the radar's own saved labels off it)."""
     validate_history_range(start, end, state)
     device = _history_device(runtime, device_id)
     _prepare_history_edit(runtime, device)
@@ -91,7 +96,7 @@ async def label_history_range(
 
 def edit_history_label(runtime, device_id, label_start, label_end, start, end, state, revision):
     """Replace or remove one saved period, rejecting edits to a stale snapshot."""
-    validate_history_range(start, end, "unknown" if state == "unlabelled" else state)
+    validate_history_range(start, end, state)
     device = _history_device(runtime, device_id)
     if device.get("label_revision", 0) != revision:
         raise ValueError("History labels changed. Refresh and select the period again.")
@@ -112,7 +117,8 @@ def edit_history_label(runtime, device_id, label_start, label_end, start, end, s
 
 
 def validate_history_range(start, end, state):
-    if state not in {"present", "not_present", "unknown"}:
+    """A range to set to ``state``: a label, or ``REMOVE_LABEL`` to leave it unlabelled."""
+    if state not in RANGE_STATES:
         raise ValueError("Invalid training state")
     if not math.isfinite(start) or not math.isfinite(end) or end <= start:
         raise ValueError("End time must be after start time")
