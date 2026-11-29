@@ -24,7 +24,7 @@ from ..rooms import application as room_application
 from ..rooms import groups as room_groups
 from ..rooms import jobs as room_jobs
 from ..rooms import learning as room_learning
-from ..rooms import room_labels, room_sources
+from ..rooms import quick_labels, room_labels, room_sources
 from ..worker import priority
 from . import bulk_labels, discovery, exclusion, history_save, schedule
 
@@ -176,6 +176,8 @@ class TunerRuntime:
     label_room_range = room_labels.label_room_range
     edit_room_label = room_labels.edit_room_label
     room_estimate_feedback = room_labels.room_estimate_feedback
+    quick_label_areas = quick_labels.areas
+    quick_label_area = quick_labels.label_area
     configure_room_sources = room_sources.configure_room_sources
     assess_room = room_jobs.start
     learn_set = room_learning.start_set

@@ -204,6 +204,16 @@ def _split(runtime, group_id):
     return [x for x in labels if x.get("source") != "manual"], manual
 
 
+def split_manual(runtime, group_id):
+    """``(others, manual)``: a room's labels without and with source "manual"."""
+    return _split(runtime, group_id)
+
+
+def save_manual(runtime, group_id, others, manual) -> dict[str, Any]:
+    """Store a room's ``manual`` labels beside ``others``, as a label edit does."""
+    return _save(runtime, group_id, others, manual)
+
+
 def _require_group(runtime, group_id) -> None:
     if group_id not in groups.definitions(runtime)[2]:
         raise ValueError("This group no longer exists; refresh the panel")

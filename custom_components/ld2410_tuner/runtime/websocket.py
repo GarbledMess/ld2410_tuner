@@ -373,6 +373,20 @@ def _websocket_routes():
             "invalid_request",
             False,
         ),
+        # For room cards outside the panel (such as Overview Extras): rooms/quick_labels.py.
+        ("quick_label_areas", {}, "quick_label_areas", (), "invalid_request", False),
+        (
+            "quick_label_area",
+            {
+                vol.Required("area_id"): str,
+                vol.Required("state"): vol.In(["present", "not_present", "cancel"]),
+                vol.Optional("seconds", default=300): vol.Coerce(int),
+            },
+            "quick_label_area",
+            ("area_id", "state", "seconds"),
+            "invalid_request",
+            False,
+        ),
         (
             "room_estimate_feedback",
             {vol.Required("group_id"): str, vol.Required("correct"): bool},

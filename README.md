@@ -146,6 +146,18 @@ Charts show separate evidence lanes for **Human (manual)**, **Entity / sensor** 
 **Guessed (automatic)** labels (blue = Present, orange = Empty, grey = Unknown, gap
 = nothing recorded). Toggle them with the buttons below the chart.
 
+### Labelling from room cards
+
+With [Overview Extras](https://github.com/GarbledMess/ha-overview-extras) 0.6.0 or later,
+each Overview room card for an area with recording radars gets a duration picker and
+**Present** / **Empty** buttons near its top. A press labels that room (its area, not its
+zones) from now for the chosen time, as a human room label. A second press replaces what is
+left of the first, so **Present** for 15 minutes followed by **Empty** for 1 minute stays
+Empty after that minute instead of turning back to Present. Pressing the lit button ends the
+label now. Only the stretch the card's label still had to run is cleared. The buttons use
+two admin-only websocket commands, `ld2410_tuner/quick_label_areas` and
+`ld2410_tuner/quick_label_area`, so they show for admins only.
+
 ## Rooms, zones and shared radars
 
 The **Rooms and zones** card mirrors your Home Assistant areas. Each area starts with

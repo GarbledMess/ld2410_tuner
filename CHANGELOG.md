@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.47.0 - 2026-11-29
+
+- **Label a room from its Overview card.** With
+  [Overview Extras](https://github.com/GarbledMess/ha-overview-extras) 0.6.0 or later, the
+  room cards of rooms with recording radars get a duration picker (1 minute to 1 hour) and
+  **Present** / **Empty** buttons. A press labels the room from now for that long, exactly as
+  a room label from the panel would. Pressing again replaces what is left of the previous
+  one, and pressing the lit button stops it. Admins only, like the panel. Without Overview
+  Extras nothing changes; see [Labelling from room cards](README.md#labelling-from-room-cards).
+
 ## 1.46.1 - 2026-11-24
 
 - **Fixed errors flooding the log for radars without range settings.** After 1.46.0, a radar

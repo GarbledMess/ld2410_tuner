@@ -189,6 +189,7 @@ RUNTIME_FILES = (
     "rooms/layout.py",
     "rooms/lone_labels.py",
     "rooms/membership.py",
+    "rooms/quick_labels.py",
     "rooms/room_labels.py",
     "rooms/roles.py",
     "rooms/room_sources.py",
