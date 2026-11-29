@@ -1,9 +1,20 @@
-// The one set of names for a presence status, wherever one is shown or chosen.
+// The one set of names for a presence status, wherever one is shown or chosen. An explicit
+// Unknown (shown as Exclude) is a label of its own: it keeps the period out of learning, automatic estimates
+// included. Taking labels off ("unlabelled") is not a status, so it is only ever offered
+// where a range is labelled (RANGE_STATUS_NAMES).
 export const STATUS_NAMES = {
   present: "Present",
   not_present: "Empty",
-  unknown: "Unknown",
+  unknown: "Exclude",
 };
+export const RANGE_STATUS_NAMES = {
+  ...STATUS_NAMES,
+  unlabelled: "Remove labels",
+};
+
+// The question before a range's labels are removed.
+export const removeQuestion = (what) =>
+  `Remove the manual labels in this ${what}? Stored automatic estimates there can be used again.`;
 
 const STATUS = { ...STATUS_NAMES, unlabelled: "No manual label" };
 
@@ -104,7 +115,7 @@ export const panelHistory = {
         <label>From<input data-action="history-start" type="datetime-local" step="1"></label>
         <label>To<input data-action="history-end" type="datetime-local" step="1"></label>
         <label>Status<select data-action="history-state">${Object.entries(
-          STATUS_NAMES,
+          RANGE_STATUS_NAMES,
         )
           .map(([state, name]) => `<option value="${state}">${name}</option>`)
           .join("")}</select></label>
@@ -114,7 +125,7 @@ export const panelHistory = {
         <button type="button" data-action="history-remove" ${ui.edit ? "" : "hidden"}>Remove label</button>
         <button type="button" data-action="history-new">New period</button>
       </div>
-      <p class="muted">Saving replaces labels in the chosen range. Unknown excludes that range from learning. Removing a label lets any stored automatic estimates be used again.</p>`;
+      <p class="muted">Saving replaces labels in the chosen range. Exclude (an explicit Unknown) keeps that range out of learning, automatic estimates included. Remove labels leaves it unlabelled, so stored automatic estimates can be used again.</p>`;
   },
 
   _historySegmentsHtml(periods, bounds) {
@@ -255,7 +266,9 @@ export const panelHistory = {
     const state = card.querySelector('[data-action="history-state"]').value;
     if (
       !confirm(
-        `${edit ? "Update this saved period" : "Label this range"} as ${STATUS[state]}? Overlapping labels in the chosen range will be replaced.`,
+        state === "unlabelled"
+          ? removeQuestion(edit ? "period and range" : "range")
+          : `${edit ? "Update this saved period" : "Label this range"} as ${STATUS[state]}? Overlapping labels in the chosen range will be replaced.`,
       )
     )
       return;

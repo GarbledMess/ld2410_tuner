@@ -188,3 +188,81 @@ def test_selections_leave_out_radars_excluded_and_rooms_gone_since(play):
         ]
 
     play(scenario)
+
+
+def test_remove_labels_leaves_the_range_unlabelled_and_keeps_what_lies_outside(play):
+    """Remove labels is not a status: the range is left with no manual label (not an
+    explicit Unknown), and labels crossing its ends are cut back or split, not dropped."""
+
+    async def scenario(home):
+        await _recording(home)
+        middle = (LOW + HIGH) / 2
+        await _label(home, state="present")  # Crosses both ends of the removal: split.
+        await home.ws(
+            "label_several",
+            device_ids=RADARS,
+            group_ids=ROOMS,
+            start=LOW - 100,
+            end=LOW,
+            state="not_present",
+        )  # Ends where the removal starts: untouched.
+        found = await home.ws(
+            "label_several",
+            device_ids=RADARS,
+            group_ids=ROOMS,
+            start=LOW + 10,
+            end=middle,
+            state="unlabelled",
+        )
+        assert found["labelled"] == {"device_ids": RADARS, "group_ids": ROOMS}
+
+        def spans(labels):
+            return [
+                (label["start"], label["end"], label["state"])
+                for label in labels
+                if label.get("source", "manual") == "manual"
+                and label["end"] > LOW - 100
+                and label["start"] < HIGH
+            ]
+
+        expected = [
+            (LOW - 100, LOW, "not_present"),
+            (LOW, LOW + 10, "present"),
+            (middle, HIGH, "present"),
+        ]
+        assert spans(home.runtime.data["devices"]["hall_1"]["history_labels"]) == expected
+        for key in ROOMS:
+            assert spans(home.runtime.data["room_labels"][key]) == expected
+
+    play(scenario)
+
+
+def test_remove_labels_keeps_room_sensor_labels(play):
+    async def scenario(home):
+        await _recording(home)
+
+        def sensor():
+            labels = home.runtime.data.get("room_labels", {}).get("area:kitchen", [])
+            return [dict(x) for x in labels if x.get("source") == "sensor"]
+
+        await _label(home, state="not_present", device_ids=[], group_ids=["area:kitchen"])
+        before = sensor()
+        assert any(x["start"] < HIGH and x["end"] > LOW for x in before)
+        await _label(home, state="unlabelled", device_ids=[], group_ids=["area:kitchen"])
+        assert sensor() == before
+        assert _room(home, "area:kitchen") == []
+
+    play(scenario)
+
+
+def test_unknown_stays_a_label_of_its_own(play):
+    """An explicit Unknown keeps automatic evidence out, so it is saved, never dropped."""
+
+    async def scenario(home):
+        await _recording(home)
+        await _label(home, state="unknown")
+        assert _covers(_radar(home, "hall_1"), "unknown")
+        for key in ROOMS:
+            assert _covers(_room(home, key), "unknown")
+
+    play(scenario)

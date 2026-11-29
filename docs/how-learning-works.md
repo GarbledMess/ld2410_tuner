@@ -9,7 +9,7 @@ searched, and what the results do and do not prove.
 ### Human labels
 
 Human labels have weight 1 and always take priority. They are never changed or removed
-to improve a score. An explicit **Unknown** excludes its period from every training
+to improve a score. An explicit **Exclude** label removes its period from every training
 source, including automatic guesses.
 
 A radar's own label means "this radar should (or should not) detect here". A room or
@@ -101,7 +101,7 @@ source.
 
 For any room or zone, the first rule that applies decides:
 
-1. A human label on that room or zone. An explicit Unknown suppresses the fallbacks.
+1. A human label on that room or zone. An explicit Exclude label suppresses the fallbacks.
 2. Implied truth: a Present zone makes its area Present; an Empty area makes its zones
    Empty.
 3. Truth derived from member groups.
