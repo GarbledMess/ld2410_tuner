@@ -374,7 +374,7 @@ def _websocket_routes():
             "invalid_request",
             False,
         ),
-        # For room cards outside the panel (such as Overview Extras): rooms/quick_labels.py.
+        # For room pages outside the panel (such as Overview Extras'): rooms/quick_labels.py.
         # Who may call these two is an option (runtime/card_access.py); the rest are admin-only.
         ("quick_label_areas", {}, "quick_label_areas", (), "invalid_request", False),
         (

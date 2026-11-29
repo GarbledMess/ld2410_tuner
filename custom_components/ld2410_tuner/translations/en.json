@@ -16,7 +16,7 @@
         "title": "LD2410 Tuner",
         "menu_options": {
           "location": "Recorded history location",
-          "card_labels": "Labelling from room cards"
+          "card_labels": "Labelling from room pages"
         }
       },
       "location": {
@@ -32,10 +32,10 @@
         }
       },
       "card_labels": {
-        "title": "Labelling from room cards",
-        "description": "Room cards outside the panel, such as Overview Extras, can label a room Present or Empty for a few minutes. Choose who may do that. Everything else in the tuner stays admin-only. Changes apply straight away, without a reload; refresh the browser or app to show or hide the buttons.",
+        "title": "Labelling from room pages",
+        "description": "Room pages outside the panel, such as Overview Extras' room pages, can label a room Present or Empty for the next or last few minutes. Choose who may do that. Everything else in the tuner stays admin-only. Changes apply straight away, without a reload; refresh the browser or app to show or hide the buttons.",
         "data": {
-          "card_labels_access": "Who can label rooms from room cards",
+          "card_labels_access": "Who can label rooms from room pages",
           "card_labels_users": "Also allow these users"
         },
         "data_description": {

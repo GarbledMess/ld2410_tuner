@@ -1,4 +1,4 @@
-"""Quick room labels from now, as Overview Extras' room cards set them."""
+"""Quick room labels around now, as Overview Extras' room pages set them."""
 
 import asyncio
 import sys

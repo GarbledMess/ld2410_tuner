@@ -75,7 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _reload_options(options):
-    """The options that need a reload: all but who may label from room cards, which is
+    """The options that need a reload: all but who may label from room pages, which is
     read on every call (``runtime/card_access.py``)."""
     return {key: value for key, value in options.items() if key not in card_access.OPTIONS}
 

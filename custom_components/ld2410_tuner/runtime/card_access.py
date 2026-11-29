@@ -1,4 +1,4 @@
-"""Who may label rooms from room cards outside the panel (``rooms/quick_labels.py``).
+"""Who may label rooms from room pages outside the panel (``rooms/quick_labels.py``).
 
 Every other command is admin-only. These two follow the integration's options: admins
 only (the default), everyone, or admins plus chosen users. Changing them takes effect on
@@ -23,7 +23,7 @@ def _options(hass):
 
 
 def allowed(hass, user) -> bool:
-    """Whether ``user`` may list and label rooms from room cards."""
+    """Whether ``user`` may list and label rooms from room pages."""
     if user is None:
         return False
     if user.is_admin:

@@ -1,4 +1,4 @@
-"""Short room labels around now, for room cards outside the panel (such as Overview Extras).
+"""Short room labels around now, for room pages outside the panel (such as Overview Extras').
 
 A card asks which Home Assistant areas can be labelled (``areas``) and labels one for the
 next few minutes (``label_area`` with positive ``seconds``) or the last few (negative

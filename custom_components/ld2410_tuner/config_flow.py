@@ -28,7 +28,7 @@ class LD2410TunerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class LD2410TunerOptionsFlow(config_entries.OptionsFlow):
     """Where recorded history is stored (saving reloads the integration, which moves it), and
-    who may label rooms from room cards (applies at once, without a reload)."""
+    who may label rooms from room pages (applies at once, without a reload)."""
 
     async def async_step_init(self, user_input=None):
         return self.async_show_menu(step_id="init", menu_options=["location", "card_labels"])
