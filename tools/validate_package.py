@@ -170,6 +170,7 @@ RUNTIME_FILES = (
     "runtime/engineering.py",
     "runtime/gate_report.py",
     "runtime/bulk_labels.py",
+    "runtime/card_access.py",
     "runtime/exclusion.py",
     "runtime/websocket.py",
     "rooms/__init__.py",

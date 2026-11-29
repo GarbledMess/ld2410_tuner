@@ -7,6 +7,7 @@ from homeassistant.components import websocket_api
 
 from ..const import DOMAIN, TRAINING_STATES
 from ..worker.supervisor import Busy, Closed
+from . import card_access
 
 
 def _websocket_routes():
@@ -374,6 +375,7 @@ def _websocket_routes():
             False,
         ),
         # For room cards outside the panel (such as Overview Extras): rooms/quick_labels.py.
+        # Who may call these two is an option (runtime/card_access.py); the rest are admin-only.
         ("quick_label_areas", {}, "quick_label_areas", (), "invalid_request", False),
         (
             "quick_label_area",
@@ -477,6 +479,9 @@ def _websocket_handler(route):
     name, schema, method, fields, error_code, acknowledge = route
 
     async def handle(hass, connection, message):
+        if name in card_access.COMMANDS and not card_access.allowed(hass, connection.user):
+            connection.send_error(message["id"], "unauthorized", "Not allowed to label rooms")
+            return
         runtime = hass.data.get(DOMAIN)
         if runtime is None:
             connection.send_error(message["id"], "not_loaded", "LD2410 Tuner is not loaded")
@@ -492,6 +497,8 @@ def _websocket_handler(route):
     command = websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/{name}", **schema})(
         response
     )
+    if name in card_access.COMMANDS:
+        return command
     return websocket_api.require_admin(command)
 
 

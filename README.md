@@ -149,14 +149,22 @@ Charts show separate evidence lanes for **Human (manual)**, **Entity / sensor** 
 ### Labelling from room cards
 
 With [Overview Extras](https://github.com/GarbledMess/ha-overview-extras) 0.6.0 or later,
-each Overview room card for an area with recording radars gets a duration picker and
-**Present** / **Empty** buttons near its top. A press labels that room (its area, not its
-zones) from now for the chosen time, as a human room label. A second press replaces what is
-left of the first, so **Present** for 15 minutes followed by **Empty** for 1 minute stays
-Empty after that minute instead of turning back to Present. Pressing the lit button ends the
-label now. Only the stretch the card's label still had to run is cleared. The buttons use
-two admin-only websocket commands, `ld2410_tuner/quick_label_areas` and
-`ld2410_tuner/quick_label_area`, so they show for admins only.
+rooms (areas) with recording radars get a duration picker and **Present** / **Empty**
+buttons. They sit at the top of the room's page, and behind a small round button on its
+Overview card. A press labels the whole room (its area, not its zones) as a human room label:
+
+- **Positive durations** (1 minute to 1 hour) label from now. A second press replaces what
+  is left of the first, so **Present** for 15 minutes followed by **Empty** for 1 minute
+  stays Empty after that minute instead of turning back to Present. Pressing the lit button
+  ends the label now. Only the stretch the card's label still had to run is cleared.
+- **Negative durations** (−1 minute to −1 hour) label the last few minutes, for example
+  "it was empty for the last 5 minutes". A running label keeps running.
+
+**Configure → Labelling from room cards** chooses who may do this: **Admins only** (the
+default), **Everyone**, or **Admins and the users below**. The change applies at once,
+without a reload. It covers only the two websocket commands the cards use,
+`ld2410_tuner/quick_label_areas` and `ld2410_tuner/quick_label_area`; the panel and every
+other command stay admin-only.
 
 ## Rooms, zones and shared radars
 

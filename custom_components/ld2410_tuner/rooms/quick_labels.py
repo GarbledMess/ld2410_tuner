@@ -1,7 +1,8 @@
-"""Short room labels from now, for room cards outside the panel (such as Overview Extras).
+"""Short room labels around now, for room cards outside the panel (such as Overview Extras).
 
 A card asks which Home Assistant areas can be labelled (``areas``) and labels one for the
-next few minutes (``label_area``). The area is labelled at room level, exactly as its room
+next few minutes (``label_area`` with positive ``seconds``) or the last few (negative
+``seconds``: ``[now + seconds, now)``, which leaves a running quick label running). The area is labelled at room level, exactly as its room
 chart labels it (``room_labels.label_room_range``): its Empty is Empty for each of its
 radars, its Present is credited to the radars that saw it.
 
@@ -57,7 +58,8 @@ def areas(runtime) -> dict[str, Any]:
     """Areas that can be labelled, each with its running quick label (if any)."""
     now = time.time()
     return {
-        "version": 1,
+        "version": 2,
+        "past": True,  # Negative ``seconds`` label the past (version 2).
         "min_seconds": MIN_SECONDS,
         "max_seconds": MAX_SECONDS,
         "areas": {
@@ -92,7 +94,7 @@ def _trim(manual, entry, now):
 def _validate(state, seconds):
     if state not in STATES:
         raise ValueError("Choose Present, Empty or cancel")
-    if state != "cancel" and not MIN_SECONDS <= seconds <= MAX_SECONDS:
+    if state != "cancel" and not MIN_SECONDS <= abs(seconds) <= MAX_SECONDS:
         raise ValueError(f"Choose between {MIN_SECONDS} seconds and {MAX_SECONDS // 3600} hours")
 
 
@@ -113,11 +115,28 @@ def _write(runtime, group_id, previous, entry, now):
     room_labels.save_manual(runtime, group_id, others, manual)
 
 
+def _label_past(runtime, group_id, state, seconds, now):
+    """``[now + seconds, now)`` labelled ``state``; a running quick label keeps running."""
+    others, manual = room_labels.split_manual(runtime, group_id)
+    room_labels.save_manual(
+        runtime, group_id, others, room_labels.apply_range(manual, now + seconds, now, state)
+    )
+    return {
+        "ok": True,
+        "group_id": group_id,
+        "labelled": {"state": state, "start": now + seconds, "end": now},
+        "active": _public(_active(runtime, group_id, now), now),
+    }
+
+
 def label_area(runtime, area_id, state, seconds) -> dict[str, Any]:
-    """Label ``area_id`` ``state`` from now for ``seconds``, or end its quick label."""
+    """Label ``area_id`` ``state`` from now for ``seconds`` (the last ``-seconds`` when
+    negative), or end its quick label."""
     _validate(state, seconds)
     group_id = _group_for(runtime, area_id)
     now = time.time()
+    if state != "cancel" and seconds < 0:
+        return _label_past(runtime, group_id, state, seconds, now)
     previous = _active(runtime, group_id, now)
     store = runtime.data.setdefault(KEY, {})
     # Expired entries say nothing any more.

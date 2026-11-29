@@ -1,7 +1,10 @@
 """Quick room labels from now, as Overview Extras' room cards set them."""
 
+import asyncio
+import sys
+import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import test_rooms as rooms_harness
 import test_tuner as harness
@@ -27,7 +30,7 @@ class QuickLabelTests(unittest.IsolatedAsyncioTestCase):
     def test_lists_only_areas_with_recording_radars(self):
         self.office()
         listed = quick_labels.areas(self.runtime)
-        self.assertEqual(listed["version"], 1)
+        self.assertEqual((listed["version"], listed["past"]), (2, True))
         self.assertEqual(list(listed["areas"]), ["office"])
         office = listed["areas"]["office"]
         self.assertEqual(
@@ -133,3 +136,144 @@ class QuickLabelTests(unittest.IsolatedAsyncioTestCase):
     def test_routes_are_registered(self):
         names = {route[0] for route in harness.ws._websocket_routes()}
         self.assertLessEqual({"quick_label_areas", "quick_label_area"}, names)
+
+    def test_negative_seconds_label_the_past(self):
+        self.office()
+        self.at(1000.0)
+        result = quick_labels.label_area(self.runtime, "office", "not_present", -300)
+        self.assertEqual(
+            result["labelled"], {"state": "not_present", "start": 700.0, "end": 1000.0}
+        )
+        self.assertIsNone(result["active"])
+        self.assertEqual(self.spans(), [(700.0, 1000.0, "not_present")])
+        self.assertNotIn("area:office", self.runtime.data.get("quick_labels", {}))
+
+    def test_past_label_leaves_the_running_label_running(self):
+        self.office()
+        self.at(1000.0)
+        quick_labels.label_area(self.runtime, "office", "present", 600)
+        with patch.object(quick_labels.time, "time", return_value=1100.0):
+            result = quick_labels.label_area(self.runtime, "office", "not_present", -120)
+        self.assertEqual(result["active"]["state"], "present")
+        self.assertEqual(
+            self.spans(),
+            [(980.0, 1100.0, "not_present"), (1100.0, 1600.0, "present")],
+        )
+
+    def test_past_durations_are_bounded_too(self):
+        self.office()
+        for seconds in (-5, -5 * 3600):
+            with self.subTest(seconds=seconds), self.assertRaises(ValueError):
+                quick_labels.label_area(self.runtime, "office", "present", seconds)
+
+
+card_access = sys.modules["tuner_under_test.runtime.card_access"]
+integration = sys.modules["tuner_under_test"]
+
+
+def fake_hass(options=None, runtime=None):
+    entry = types.SimpleNamespace(options=options or {}, entry_id="entry")
+    entries = types.SimpleNamespace(async_entries=lambda domain: [entry], async_reload=AsyncMock())
+    data = {"ld2410_tuner": runtime} if runtime is not None else {}
+    return types.SimpleNamespace(config_entries=entries, data=data), entry
+
+
+def user(is_admin=False, user_id="u1"):
+    return types.SimpleNamespace(is_admin=is_admin, id=user_id)
+
+
+class CardAccessTests(unittest.TestCase):
+    def test_admins_only_by_default(self):
+        hass, _ = fake_hass()
+        self.assertTrue(card_access.allowed(hass, user(is_admin=True)))
+        self.assertFalse(card_access.allowed(hass, user()))
+        self.assertFalse(card_access.allowed(hass, None))
+
+    def test_everyone(self):
+        hass, _ = fake_hass({card_access.MODE: "everyone"})
+        self.assertTrue(card_access.allowed(hass, user()))
+
+    def test_admins_and_selected_users(self):
+        hass, _ = fake_hass({card_access.MODE: "selected", card_access.USERS: ["u1"]})
+        self.assertTrue(card_access.allowed(hass, user(user_id="u1")))
+        self.assertFalse(card_access.allowed(hass, user(user_id="u2")))
+        self.assertTrue(card_access.allowed(hass, user(is_admin=True, user_id="u2")))
+
+    def test_chosen_users_only_count_in_selected_mode(self):
+        hass, _ = fake_hass({card_access.MODE: "admins", card_access.USERS: ["u1"]})
+        self.assertFalse(card_access.allowed(hass, user(user_id="u1")))
+
+    def test_user_choices_leave_out_admins_system_and_inactive_users(self):
+        people = [
+            types.SimpleNamespace(
+                id="b", name="Bea", is_active=True, system_generated=False, is_admin=False
+            ),
+            types.SimpleNamespace(
+                id="a", name="al", is_active=True, system_generated=False, is_admin=False
+            ),
+            types.SimpleNamespace(
+                id="x", name="Admin", is_active=True, system_generated=False, is_admin=True
+            ),
+            types.SimpleNamespace(
+                id="s", name="Supervisor", is_active=True, system_generated=True, is_admin=False
+            ),
+            types.SimpleNamespace(
+                id="o", name="Old", is_active=False, system_generated=False, is_admin=False
+            ),
+        ]
+        hass = types.SimpleNamespace(
+            auth=types.SimpleNamespace(async_get_users=AsyncMock(return_value=people))
+        )
+        choices = asyncio.run(card_access.user_choices(hass))
+        self.assertEqual(choices, [{"value": "a", "label": "al"}, {"value": "b", "label": "Bea"}])
+
+
+class CardAccessWebsocketTests(unittest.IsolatedAsyncioTestCase):
+    def handler(self, name):
+        route = next(route for route in harness.ws._websocket_routes() if route[0] == name)
+        return harness.ws._websocket_handler(route)
+
+    def connection(self, who):
+        return types.SimpleNamespace(
+            user=who,
+            send_error=unittest.mock.Mock(),
+            send_result=unittest.mock.Mock(),
+        )
+
+    def test_only_the_card_commands_skip_the_admin_check(self):
+        self.assertFalse(getattr(self.handler("quick_label_areas"), "admin_only", False))
+        self.assertFalse(getattr(self.handler("quick_label_area"), "admin_only", False))
+        self.assertTrue(self.handler("label_room_range").admin_only)
+
+    async def test_refused_user_gets_unauthorized(self):
+        runtime = types.SimpleNamespace(quick_label_areas=lambda: {"areas": {}})
+        hass, _ = fake_hass(runtime=runtime)
+        connection = self.connection(user())
+        await self.handler("quick_label_areas")(hass, connection, {"id": 7})
+        connection.send_error.assert_called_once_with(
+            7, "unauthorized", "Not allowed to label rooms"
+        )
+        connection.send_result.assert_not_called()
+
+    async def test_allowed_user_gets_the_result(self):
+        runtime = types.SimpleNamespace(quick_label_areas=lambda: {"areas": {}})
+        hass, _ = fake_hass({card_access.MODE: "everyone"}, runtime=runtime)
+        connection = self.connection(user())
+        await self.handler("quick_label_areas")(hass, connection, {"id": 8})
+        connection.send_result.assert_called_once_with(8, {"areas": {}})
+
+
+class OptionsReloadTests(unittest.IsolatedAsyncioTestCase):
+    async def test_access_changes_apply_without_a_reload(self):
+        hass, entry = fake_hass({"history_location": "/media/usb"})
+        hass.data[integration._LOADED_OPTIONS] = integration._reload_options(dict(entry.options))
+        entry.options = {**entry.options, card_access.MODE: "everyone", card_access.USERS: ["u1"]}
+        await integration._options_updated(hass, entry)
+        hass.config_entries.async_reload.assert_not_called()
+
+    async def test_other_changes_still_reload(self):
+        hass, entry = fake_hass({"history_location": "/media/usb"})
+        hass.data[integration._LOADED_OPTIONS] = integration._reload_options(dict(entry.options))
+        entry.options = {"history_location": "/share/nas"}
+        await integration._options_updated(hass, entry)
+        hass.config_entries.async_reload.assert_awaited_once_with("entry")

@@ -3,9 +3,11 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 
 from .const import DOMAIN
 from .history import location
+from .runtime import card_access
 
 
 class LD2410TunerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -25,9 +27,16 @@ class LD2410TunerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class LD2410TunerOptionsFlow(config_entries.OptionsFlow):
-    """Where recorded history is stored. Saving reloads the integration, which moves it."""
+    """Where recorded history is stored (saving reloads the integration, which moves it), and
+    who may label rooms from room cards (applies at once, without a reload)."""
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["location", "card_labels"])
+
+    def _save(self, changes):
+        return self.async_create_entry(data={**self.config_entry.options, **changes})
+
+    async def async_step_location(self, user_input=None):
         options = self.config_entry.options
         errors = {}
         if user_input is not None:
@@ -38,8 +47,8 @@ class LD2410TunerOptionsFlow(config_entries.OptionsFlow):
             except location.LocationError as error:
                 errors[location.OPTION] = error.reason
             else:
-                return self.async_create_entry(
-                    data={
+                return self._save(
+                    {
                         location.OPTION: chosen,
                         location.MOVE_OPTION: bool(user_input.get(location.MOVE_OPTION, True)),
                     }
@@ -55,4 +64,38 @@ class LD2410TunerOptionsFlow(config_entries.OptionsFlow):
                 ): bool,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="location", data_schema=schema, errors=errors)
+
+    async def async_step_card_labels(self, user_input=None):
+        if user_input is not None:
+            return self._save(
+                {
+                    card_access.MODE: user_input[card_access.MODE],
+                    card_access.USERS: list(user_input.get(card_access.USERS, [])),
+                }
+            )
+        options = self.config_entry.options
+        people = await card_access.user_choices(self.hass)
+        known = {person["value"] for person in people}
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    card_access.MODE, default=options.get(card_access.MODE, card_access.ADMINS)
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(card_access.MODES),
+                        mode=selector.SelectSelectorMode.LIST,
+                        translation_key=card_access.MODE,
+                    )
+                ),
+                vol.Optional(
+                    card_access.USERS,
+                    default=[x for x in options.get(card_access.USERS, []) if x in known],
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=people, multiple=True, mode=selector.SelectSelectorMode.LIST
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="card_labels", data_schema=schema)
