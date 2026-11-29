@@ -1,5 +1,17 @@
 # Release notes
 
+## Unreleased
+
+- **Labels can be removed from a time range.** **Label a time period**, the graph selection
+  and the radar and room History editors now offer **Remove labels** next to the three
+  statuses. It takes the manual labels off the range for everything chosen, trimming or
+  splitting labels that cross its edges, and adds nothing in their place. Previously the
+  only way to undo a range was to label it Unknown, which is a label in its own right:
+  it also stops automatic estimates being used there.
+- **Unknown is now called Unknown (don't learn)** wherever it is a label, to say what it
+  does. The **Presence now** choice that had been called Unknown is now **No label**,
+  since choosing it ends the live label and saves no Unknown period.
+
 ## 1.46.1 - 2026-11-24
 
 - **Fixed errors flooding the log for radars without range settings.** After 1.46.0, a radar

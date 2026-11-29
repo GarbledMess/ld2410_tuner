@@ -16,6 +16,10 @@ GATE_RE = re.compile(
     r"^(?P<prefix>.+)_g(?P<gate>[0-8])_(?P<kind>move|still)_(?P<metric>energy|threshold)$"
 )
 TRAINING_STATES = {"present", "not_present", "unknown"}
+# Not a label: a range set to this is left with no manual label, so automatic evidence
+# applies there again. Unlike an explicit "unknown", which vetoes that evidence.
+REMOVE_LABEL = "unlabelled"
+RANGE_STATES = frozenset({*TRAINING_STATES, REMOVE_LABEL})
 # A radar's live training label: its state, start and expiry.
 TRAINING_FIELDS = ("training_state", "training_label_start", "training_expires_at")
 MIN_SAMPLES = 20

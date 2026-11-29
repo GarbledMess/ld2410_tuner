@@ -1,5 +1,5 @@
 import { CHART_W, CHART_MARGIN } from "./constants.js";
-import { STATUS_NAMES } from "./history.js";
+import { RANGE_STATUS_NAMES } from "./history.js";
 
 export const panelSelection = {
   _toLocalInputValue(ts) {
@@ -36,7 +36,7 @@ export const panelSelection = {
         <label>From<input type="datetime-local" data-role="selection-from" value="${this._toLocalInputValue(cs.selection.start)}"></label>
         <label>To<input type="datetime-local" data-role="selection-to" value="${this._toLocalInputValue(cs.selection.end)}"></label>
         <label>Status<select data-role="selection-state">${Object.entries(
-          STATUS_NAMES,
+          RANGE_STATUS_NAMES,
         )
           .map(
             ([value, name]) =>

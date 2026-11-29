@@ -86,7 +86,7 @@ older model are marked and must be learned again before they can be applied.
    pets and background activity.
 3. **Label presence.** Mark it **Present** while people walk, sit, and sit very still in
    the places that matter. Several sessions on different days are worth far more than
-   one walk past the sensor. Use **Unknown** for anything you are not sure about.
+   one walk past the sensor. Use **Unknown (don't learn)** for anything you are not sure about.
 4. **Learn.** Press **Learn thresholds** on a radar (or learn a room together). Learning
    needs at least five minutes of each state.
 5. **Review and apply.** Read the report in **Recommendations**, then press **Apply
@@ -122,8 +122,12 @@ Long-running actions show a named spinner and lock conflicting controls on that 
 
 ## Labelling
 
-There are three statuses everywhere: **Present**, **Empty** and **Unknown**. Unknown
-excludes a period from learning, including any automatic guess for it.
+There are three statuses everywhere: **Present**, **Empty** and **Unknown (don't learn)**.
+Unknown is a label of its own: it keeps a period out of learning, including any automatic
+guess for it. To undo a label instead, choose **Remove labels** wherever you label a time
+range. The range is then left with no manual label, so automatic guesses can be used there
+again. Labels that cross the range's edges are trimmed or split, so time outside it keeps
+its label.
 
 - **Now:** in a radar's or room's **Current presence label**, choose a status and how
   long it should last, so a forgotten label does not run on.

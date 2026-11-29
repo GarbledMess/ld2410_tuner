@@ -30,7 +30,8 @@ def room_labels_for(runtime, group_id: str) -> list[dict[str, Any]]:
 
 
 def label_room_range(runtime, group_id, start, end, state) -> dict[str, Any]:
-    """Label a period of a room (source "manual"), keeping neighbouring labels."""
+    """Label a period of a room (source "manual"), keeping neighbouring labels; ``REMOVE_LABEL``
+    takes the room's manual labels off it, leaving its sensor labels."""
     validate_history_range(start, end, state)
     _require_group(runtime, group_id)
     others, manual = _split(runtime, group_id)
@@ -186,7 +187,7 @@ def edit_room_label(
     runtime, group_id, label_start, label_end, start, end, state, revision
 ) -> dict[str, Any]:
     """Replace or remove one saved room period, rejecting edits to a stale snapshot."""
-    validate_history_range(start, end, "unknown" if state == "unlabelled" else state)
+    validate_history_range(start, end, state)
     _require_group(runtime, group_id)
     if runtime.data.get("room_label_revision", {}).get(group_id, 0) != revision:
         raise ValueError(STALE_MESSAGE)

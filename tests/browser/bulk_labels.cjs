@@ -143,7 +143,7 @@ module.exports = async function testBulkLabels(page) {
   );
   assert.deepEqual(
     await card.locator('[data-role="bulk-state"] option').allInnerTexts(),
-    ["Present", "Empty", "Unknown"],
+    ["Present", "Empty", "Unknown (don't learn)", "Remove labels"],
   );
   const sent = () =>
     page.evaluate(() =>
@@ -217,6 +217,19 @@ module.exports = async function testBulkLabels(page) {
     await ticked(),
     { groups: ["zone:sofa"], radars: ["b"] },
     "a saved selection applies",
+  );
+
+  // Removing labels is its own request and its own message, never "Labelled … Remove labels".
+  await mark("unlabelled");
+  await page.waitForFunction(
+    () => requests.filter((m) => m.type.endsWith("label_several")).length === 2,
+  );
+  assert.equal((await sent())[1].state, "unlabelled");
+  await page.waitForFunction(() =>
+    /^Removed the manual labels from 1 room or zone and 1 radar\.$/.test(
+      panel.shadowRoot.querySelector('#bulk-labels [role="status"]')
+        .textContent,
+    ),
   );
 
   await card.locator('[data-action="bulk-delete"]').click();

@@ -3,7 +3,7 @@
 // "Seen by" chips of each occupied episode (4.3), the room estimate with
 // "Was this right?" (4.4) and the room presence sources (4.5). Timeline state
 // lives in the shared history state under "room:<group id>".
-import { STATUS_NAMES } from "./history.js";
+import { RANGE_STATUS_NAMES, STATUS_NAMES, removeQuestion } from "./history.js";
 
 // "high" attribution confidence; below it a chip reads "low".
 const HIGH_CONFIDENCE = 0.8;
@@ -35,7 +35,7 @@ export const panelRoomTimeline = {
       .map((label) => this._roomPeriodHtml(label))
       .join("");
     const fields = this._roomFieldValues(ui);
-    const options = Object.entries(STATUS_NAMES)
+    const options = Object.entries(RANGE_STATUS_NAMES)
       .map(
         ([state, name]) =>
           `<option value="${state}" ${fields.state === state ? "selected" : ""}>${name}</option>`,
@@ -324,7 +324,9 @@ export const panelRoomTimeline = {
     ).value;
     if (
       !confirm(
-        `${edit ? "Update this saved room period" : "Label this room range"} as ${STATUS_NAMES[state]}? Overlapping manual room labels in the chosen range will be replaced.`,
+        state === "unlabelled"
+          ? removeQuestion(edit ? "room period and range" : "room range")
+          : `${edit ? "Update this saved room period" : "Label this room range"} as ${STATUS_NAMES[state]}? Overlapping manual room labels in the chosen range will be replaced.`,
       )
     )
       return;

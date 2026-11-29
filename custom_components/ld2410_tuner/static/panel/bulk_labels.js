@@ -7,7 +7,7 @@
 const byName = (a, b) =>
   a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
-import { STATUS_NAMES } from "./history.js";
+import { RANGE_STATUS_NAMES, STATUS_NAMES } from "./history.js";
 
 export const panelBulkLabels = {
   // Rooms (groups without a parent), each with its zones and radars, then areas without a
@@ -212,7 +212,7 @@ export const panelBulkLabels = {
           <label>From<input type="datetime-local" step="1" data-role="bulk-from" value="${this._esc(draft.from)}"></label>
           <label>To<input type="datetime-local" step="1" data-role="bulk-to" value="${this._esc(draft.to)}"></label>
           <label>Status<select data-role="bulk-state">${Object.entries(
-            STATUS_NAMES,
+            RANGE_STATUS_NAMES,
           )
             .map(
               ([state, name]) =>
@@ -354,8 +354,11 @@ export const panelBulkLabels = {
         `${rooms} room${rooms === 1 ? "" : "s"} or zone${rooms === 1 ? "" : "s"}`,
       radars && `${radars} radar${radars === 1 ? "" : "s"}`,
     ].filter(Boolean);
-    const label = STATUS_NAMES[state];
     await this._load(true);
-    redraw(`Labelled ${parts.join(" and ")} ${label}.`);
+    redraw(
+      state === "unlabelled"
+        ? `Removed the manual labels from ${parts.join(" and ")}.`
+        : `Labelled ${parts.join(" and ")} ${STATUS_NAMES[state]}.`,
+    );
   },
 };
