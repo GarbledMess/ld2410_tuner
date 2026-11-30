@@ -6,6 +6,7 @@ worker's result pipe carries, so the browser downloads the file instead.
 
 import asyncio
 import base64
+import datetime
 import json
 import sys
 import threading
@@ -52,6 +53,12 @@ class ExportFileTests(unittest.IsolatedAsyncioTestCase):
         ]
         harness.record_rows(self.runtime, "a", rows)
         self.runtime._days.flush(now=self.now)
+        return rows
+
+    def utc_dates(self, *timestamps):
+        return {
+            datetime.datetime.fromtimestamp(t, datetime.UTC).date().isoformat() for t in timestamps
+        }
 
     def token(self, result):
         prefix = "/api/ld2410_tuner/export/"
@@ -76,7 +83,7 @@ class ExportFileTests(unittest.IsolatedAsyncioTestCase):
         from tuner_under_test.worker import bridge
 
         self.registry_device()
-        self.record_two_days()
+        rows = self.record_two_days()
         loop_thread, written = threading.get_ident(), []
         real = dayfile.encode_day
 
@@ -96,7 +103,9 @@ class ExportFileTests(unittest.IsolatedAsyncioTestCase):
         assert result["bytes"] == self.path(result).stat().st_size
         assert content["format"] == "ld2410_tuner_export_v2"
         days = content["devices"]["a"]["history"]["day_files"]
-        assert len(days) == 2
+        # Every UTC day holding a recorded row, and today's, which recording reaches up to now.
+        # Usually yesterday and today; just after midnight a block of rows can span two days.
+        assert set(days) == self.utc_dates(*(t for t, _ in rows), self.now)
         decoded = [dayfile.decode_day(base64.b64decode(data)) for data in days.values()]
         found = [(c.start, c.end, c.values) for d in decoded for c in spans.day_spans(d)]
         assert found == [(c.start, c.end, c.values) for c in spans.events(self.runtime, "a")]
