@@ -33,13 +33,14 @@ from .history import ingest, location, pace
 from .history.daystore import DayStore
 from .presence import bermuda, rebuilds, reference_training
 from .presentation import export_files
-from .runtime import engineering, gate_report, schedule
+from .runtime import card_access, engineering, gate_report, schedule
 from .runtime.coordinator import TunerRuntime
 from .runtime.websocket import _register_websocket_commands
 from .worker import bridge, startup
 
 _LOGGER = logging.getLogger(__name__)
 _STARTUP = f"{DOMAIN}_startup"
+_LOADED_OPTIONS = f"{DOMAIN}_loaded_options"
 STATIC_PATH = Path(__file__).parent / "static"
 FINAL_SAVE_TIMEOUT = 60  # Shutdown must reach the direct history write.
 FINAL_HISTORY_SAVE_TIMEOUT = 30
@@ -61,6 +62,7 @@ class TunerStore(Store):
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     options = dict(getattr(entry, "options", None) or {})
+    hass.data[_LOADED_OPTIONS] = _reload_options(options)
     if entry is not None and hasattr(entry, "add_update_listener"):
         entry.async_on_unload(entry.add_update_listener(_options_updated))
     if DOMAIN not in hass.data and _STARTUP not in hass.data:
@@ -72,8 +74,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _reload_options(options):
+    """The options that need a reload: all but who may label from room pages, which is
+    read on every call (``runtime/card_access.py``)."""
+    return {key: value for key, value in options.items() if key not in card_access.OPTIONS}
+
+
 async def _options_updated(hass, entry):
     """A new history folder is settled at startup, before anything records into it."""
+    if _reload_options(dict(entry.options)) == hass.data.get(_LOADED_OPTIONS):
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -198,6 +208,7 @@ async def async_unload_entry(hass: HomeAssistant, _entry: ConfigEntry) -> bool:
         pace.stop()
         startup.cancel()
         await asyncio.gather(startup, return_exceptions=True)
+    hass.data.pop(_LOADED_OPTIONS, None)
     runtime = hass.data.pop(DOMAIN, None)
     await _stop_runtime(runtime)
     if frontend.async_panel_exists(hass, "ld2410-tuner"):

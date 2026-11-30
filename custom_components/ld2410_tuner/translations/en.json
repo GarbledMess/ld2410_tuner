@@ -13,6 +13,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "LD2410 Tuner",
+        "menu_options": {
+          "location": "Recorded history location",
+          "card_labels": "Labelling from room pages"
+        }
+      },
+      "location": {
         "title": "Recorded history location",
         "description": "Recorded history is kept in Home Assistant's storage folder unless you choose another folder here, such as a USB drive, an SD card or a network share mounted into Home Assistant (for example /media/usb or /share/nas). The tuner keeps its files in an ld2410_tuner folder inside it. Labels, settings and results stay in Home Assistant's storage. Saving reloads the integration; recording pauses while the history is copied.",
         "data": {
@@ -23,6 +30,17 @@
           "history_location": "An absolute path to a folder that already exists. Folders outside Home Assistant's configuration folder may not be included in Home Assistant backups.",
           "move_history": "Off: start a new history in that folder (or continue one already there) and leave the current files where they are."
         }
+      },
+      "card_labels": {
+        "title": "Labelling from room pages",
+        "description": "Room pages outside the panel, such as Overview Extras' room pages, can label a room Present or Empty for the next or last few minutes. Choose who may do that. Everything else in the tuner stays admin-only. Changes apply straight away, without a reload; refresh the browser or app to show or hide the buttons.",
+        "data": {
+          "card_labels_access": "Who can label rooms from room pages",
+          "card_labels_users": "Also allow these users"
+        },
+        "data_description": {
+          "card_labels_users": "Used with “Admins and the users below”. Admins can always label."
+        }
       }
     },
     "error": {
@@ -30,6 +48,15 @@
       "missing": "That folder does not exist. Mount the drive or share first.",
       "not_writable": "Home Assistant cannot create, rename and remove files in that folder.",
       "inside_storage": "Choose a folder outside Home Assistant's .storage folder; leave the field empty to use the default."
+    }
+  },
+  "selector": {
+    "card_labels_access": {
+      "options": {
+        "admins": "Admins only",
+        "everyone": "Everyone",
+        "selected": "Admins and the users below"
+      }
     }
   }
 }

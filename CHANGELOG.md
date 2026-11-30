@@ -1,7 +1,18 @@
 # Release notes
 
-## Unreleased
+## 1.47.0 - 2026-11-29
 
+- **Label a room from its room page on the Overview.** With
+  [Overview Extras](https://github.com/GarbledMess/ha-overview-extras) 0.6.0 or later, the
+  page of each room with recording radars (tap into the room on Home Assistant's Overview)
+  gets a duration picker and **Present** / **Empty** buttons. Positive durations (1 minute
+  to 1 hour) label from now; negative ones label the last few minutes. These work exactly
+  like room labels set in the panel. Without Overview Extras nothing changes; see
+  [Labelling from room pages](README.md#labelling-from-room-pages).
+- **New setting: who can label from room pages.** Configure now opens a menu with
+  **Recorded history location** (unchanged) and **Labelling from room pages**: admins only
+  (the default), everyone, or admins plus chosen users. Changing who can label applies at
+  once, without reloading the integration. Everything else stays admin-only.
 - **Labels can be removed from a time range.** **Label a time period**, the graph selection
   and the radar and room History editors now offer **Remove labels** next to the three
   statuses. It takes the manual labels off the range for everything chosen, trimming or
