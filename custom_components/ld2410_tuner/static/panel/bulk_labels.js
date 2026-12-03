@@ -301,7 +301,9 @@ export const panelBulkLabels = {
     };
     const apply = container.querySelector('[data-action="bulk-apply"]');
     apply.onclick = () =>
-      this._action(apply, () => this._bulkLabel(draft, draft.state, redraw));
+      this._action(apply, () =>
+        this._bulkLabel(draft, draft.state, redraw, tree),
+      );
   },
 
   _wireBulkSaving(container, draft, redraw) {
@@ -332,7 +334,40 @@ export const panelBulkLabels = {
       });
   },
 
-  async _bulkLabel(draft, state, redraw) {
+  // Names of what is ticked, in the order the card lists them.
+  _bulkChosenNames(draft, tree) {
+    const names = [];
+    for (const node of [...tree.rooms, ...tree.areas]) {
+      if (node.id && draft.groups.has(node.id)) names.push(node.name);
+      for (const zone of node.zones)
+        if (draft.groups.has(zone.id)) names.push(`Zone: ${zone.name}`);
+      for (const radar of node.radars)
+        if (draft.radars.has(radar.id)) names.push(radar.name);
+    }
+    for (const radar of tree.loose)
+      if (draft.radars.has(radar.id)) names.push(radar.name);
+    return names;
+  },
+
+  // Labelling many rooms at once is easy to get wrong and replaces existing labels, so it is
+  // always confirmed with exactly what, when and which status.
+  _bulkConfirmText(draft, state, tree, start, end) {
+    const names = this._bulkChosenNames(draft, tree);
+    const shown = names.slice(0, 12).map((name) => `• ${name}`);
+    if (names.length > shown.length)
+      shown.push(`• …and ${names.length - shown.length} more`);
+    const from = new Date(start * 1000).toLocaleString();
+    const to = new Date(end * 1000).toLocaleString();
+    const period = `From ${from}\nTo ${to}`;
+    const what = `${this._bulkCountText(draft)
+      .replace(/^Labels /, "")
+      .replace(/\.$/, "")}:\n${shown.join("\n")}`;
+    return state === "unlabelled"
+      ? `Remove the manual labels from ${what}\n\n${period}\n\nStored automatic estimates there can be used again.`
+      : `Label ${what}\n\nas ${STATUS_NAMES[state]}\n\n${period}\n\nOverlapping manual labels for these rooms and radars will be replaced.`;
+  },
+
+  async _bulkLabel(draft, state, redraw, tree = this._bulkTree()) {
     const start = new Date(draft.from).getTime() / 1000;
     const end = new Date(draft.to).getTime() / 1000;
     if (!Number.isFinite(start) || !Number.isFinite(end))
@@ -340,6 +375,8 @@ export const panelBulkLabels = {
     if (end <= start) return redraw("The end must be after the start.");
     if (!draft.groups.size && !draft.radars.size)
       return redraw("Tick at least one room, zone or radar.");
+    if (!confirm(this._bulkConfirmText(draft, state, tree, start, end)))
+      return redraw("Not labelled.");
     const found = await this._call("label_several", {
       ...this._bulkChosen(draft),
       start,

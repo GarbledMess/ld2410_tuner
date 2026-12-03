@@ -125,6 +125,16 @@ module.exports = async function testBulkLabels(page) {
     "until a selection is chosen, a radar that comes back is ticked too",
   );
 
+  // Labelling many rooms at once always asks first, naming what, when and which status.
+  const dialogs = [];
+  let answer = true;
+  const onDialog = async (dialog) => {
+    dialogs.push(dialog.message());
+    if (answer) await dialog.accept();
+    else await dialog.dismiss();
+  };
+  page.on("dialog", onDialog);
+
   // As every other label editor: a Status dropdown, then "Label time range". Choosing a
   // status alone sends nothing.
   const mark = async (state) => {
@@ -156,8 +166,32 @@ module.exports = async function testBulkLabels(page) {
   await mark("not_present");
   assert.equal((await sent()).length, 0, "an end before the start is refused");
   assert.match(await card.locator('[role="status"]').innerText(), /after/);
+  assert.equal(dialogs.length, 0, "an invalid period is refused before asking");
 
   await card.locator('[data-role="bulk-to"]').fill("2026-11-10T10:30");
+  answer = false;
+  await mark("not_present");
+  await page.waitForFunction(() =>
+    /Not labelled/.test(
+      panel.shadowRoot.querySelector('#bulk-labels [role="status"]')
+        .textContent,
+    ),
+  );
+  assert.equal(
+    (await sent()).length,
+    0,
+    "cancelling the question sends nothing",
+  );
+  assert.equal(dialogs.length, 1);
+  assert.match(
+    dialogs[0],
+    /^Label 2 rooms or zones:\n• Lounge\n• Zone: Sofa\n/,
+  );
+  assert.match(dialogs[0], /as Empty/);
+  assert.match(dialogs[0], /From .*\nTo /);
+  assert.match(dialogs[0], /will be replaced/);
+
+  answer = true;
   await mark("not_present");
   await page.waitForFunction(() =>
     requests.some((m) => m.type.endsWith("label_several")),
@@ -225,6 +259,10 @@ module.exports = async function testBulkLabels(page) {
     () => requests.filter((m) => m.type.endsWith("label_several")).length === 2,
   );
   assert.equal((await sent())[1].state, "unlabelled");
+  assert.match(
+    dialogs.at(-1),
+    /^Remove the manual labels from 1 room or zone and 1 radar:\n• Zone: Sofa\n• Room b\n/,
+  );
   await page.waitForFunction(() =>
     /^Removed the manual labels from 1 room or zone and 1 radar\.$/.test(
       panel.shadowRoot.querySelector('#bulk-labels [role="status"]')
@@ -247,6 +285,7 @@ module.exports = async function testBulkLabels(page) {
     ["Sofa and b"],
   );
 
+  page.off("dialog", onDialog);
   await page.evaluate(async () => {
     panel._hass.callWS = bulkWS;
     window.fixture = bulkBefore;
