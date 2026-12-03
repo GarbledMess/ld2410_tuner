@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.47.1 - 2026-12-03
+
+- **Labelling several rooms and radars now asks first.** **Label time range** on the
+  **Label several rooms and radars** card shows what it is about to do before saving: every
+  ticked room, zone and radar, the status, and the period. Cancelling saves nothing.
+  Previously one click relabelled everything ticked, replacing overlapping labels.
+
 ## 1.47.0 - 2026-11-29
 
 - **Label a room from its room page on the Overview.** With
