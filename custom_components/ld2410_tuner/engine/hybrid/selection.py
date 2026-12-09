@@ -9,9 +9,17 @@ is kept unless the best allowed selection cost beats it by more than the band;
 within the band the most central gap margin wins, then lower thresholds, then
 cost and candidate order. The quiet prior never enters a reported error cost.
 
+The prior is a hedge for presence nobody labelled, so it may not buy empty-room error the
+evidence shows: a candidate whose empty-time cost in any zone exceeds that of the best
+candidate on error cost alone by more than the zone's evidence band cannot be chosen, nor
+can a start in that state be kept. Without this, a room with little labelled presence (a
+hallway, where people only pass through) traded false triggers in most empty periods for
+attenuated presence it had never seen.
+
 A zone's presence priority (its metrics' ``missed_weight`` over ``MISSED_WEIGHT``) scales
 its quiet prior, its presence price and its presence floor alike; at 1 they are unchanged.
-Above 1 the zone drops its false-active guard, below 1 its missed-episode guard.
+Above 1 the zone drops its false-active guard and its empty-cost limit, below 1 its
+missed-episode guard.
 """
 
 from .constants import (
@@ -196,11 +204,37 @@ def _ranker(problem, patterns, tied, costs, statistics):
     return rank, varying
 
 
+def empty_cost(metrics):
+    """The empty-time part of a zone's error cost, in the same units."""
+    part = metrics.get("class_components", {}).get("not_present")
+    return 100 * (part["time_fraction"] + part["episode_fraction"]) if part else 0.0
+
+
+def _empty_limited(scores, allowed):
+    """``allowed`` without candidates whose empty-time cost the quiet prior would be buying.
+
+    The reference is the allowed candidate with the lowest error cost; it always stays."""
+    reference = min(allowed, key=lambda i: (sum(map(base_cost, _zones(scores[i]).values())), i))
+    limits = {
+        gid: empty_cost(m) + evidence_margin(m["occupied_episodes"], m["empty_periods"])
+        for gid, m in _zones(scores[reference]).items()
+        if priority(m) <= 1
+    }
+    return [
+        i
+        for i in allowed
+        if all(
+            empty_cost(m) <= limits.get(gid, empty_cost(m)) for gid, m in _zones(scores[i]).items()
+        )
+    ]
+
+
 def choose(problem, patterns, scores, quiet, statistics):
     """Index of the chosen score (0 is the start) and the selection audit."""
     costs = [c for c, _ in selection_costs(problem, scores, quiet)]
     guarded = _allowed(scores)
-    allowed = _presence_floor(scores, guarded)
+    floored = _presence_floor(scores, guarded)
+    allowed = _empty_limited(scores, floored)
     margin = _margin(scores)
     best = min(costs[i] for i in allowed)
     info = {
@@ -208,10 +242,11 @@ def choose(problem, patterns, scores, quiet, statistics):
         "start_cost": costs[0],
         "best_cost": best,
         "guarded": len(scores) - len(guarded),
-        "presence_floored": len(guarded) - len(allowed),
+        "presence_floored": len(guarded) - len(floored),
+        "empty_limited": len(floored) - len(allowed),
         "selection_costs": costs,
     }
-    if costs[0] - best <= margin:
+    if 0 in allowed and costs[0] - best <= margin:
         info["why"] = "improvement within evidence margin"
         return 0, info
     tied = [i for i in allowed if i and costs[i] <= best + margin]

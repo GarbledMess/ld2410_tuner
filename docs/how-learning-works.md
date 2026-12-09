@@ -216,6 +216,12 @@ configuration exists.
   pairs that raise a noisy gate while lowering a supporting one.
 - A candidate may not make more empty periods mostly false-active than the starting
   settings (relaxed by presence priority above).
+- With little labelled presence (under four hours), selection adds a quiet-presence
+  hedge: it prefers thresholds that would still catch the labelled presence at 60% of
+  its energy. The hedge may choose between candidates, but it may not buy empty-room
+  error: a candidate whose empty-time cost is worse than the best candidate's on the
+  evidence alone, by more than the evidence band, is not chosen (nor kept as the
+  current settings). A room whose presence priority is above ×1 has no such limit.
 
 Every recorded reading is evidence: brief dips and spikes are not discarded as
 outliers. Gates with no observations keep their current threshold.
