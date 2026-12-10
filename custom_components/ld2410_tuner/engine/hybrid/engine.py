@@ -20,7 +20,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import anomaly, selection
+from . import anomaly, leeway, selection
 from .constants import (
     PRESENCE_ROUNDS,
     PRESENCE_SHIFTS,
@@ -331,6 +331,37 @@ def presence_shift(state, pick, info, zones=None):
     return len(state.compared) - 1
 
 
+def _shift_scorer(state, pick, zones):
+    """Scores of the choice shifted, each distinct pattern scored once (the choice never)."""
+    base = state.compared[pick]
+    radars, known = state.problem.radars, {_key(base): state.scores[pick]}
+
+    def scorer(shifts):
+        patterns = [leeway.shifted(base, t, radars) for t in shifts]
+        fresh = [p for p in _dedupe(patterns) if _key(p) not in known]
+        if fresh:
+            indexes, scores, _ = score(state, fresh, zones=zones, keep=len(fresh), quiet=False)
+            known.update((_key(fresh[i]), s) for i, s in zip(indexes, scores, strict=True))
+        return [known[_key(p)] for p in patterns]
+
+    return scorer
+
+
+def centred(state, pick, info, zones=None):
+    """Move the choice into the middle of its room when its evidence leaves some."""
+    base = state.compared[pick]
+    scorer = _shift_scorer(state, pick, zones)
+    shift, below, above, before = leeway.room(scorer)
+    info["leeway"] = {"shift": shift, "below": below, "above": above, "before": before}
+    pattern = leeway.shifted(base, shift, state.problem.radars)
+    if pattern == base:
+        return pick
+    state.compared.append(pattern)
+    state.scores.append(scorer([shift])[0])
+    state.quiet.append(score(state, [pattern], zones=zones)[2][0])
+    return len(state.compared) - 1
+
+
 def _defer_attribution(state):
     return any(len(zone.members) > 1 for zone in state.problem.zones)
 
@@ -377,10 +408,14 @@ def result(state, pick, info, missing, extra=None):
     return FitResult(thresholds, before, after, diagnostics)
 
 
+def _key(pattern):
+    return tuple((rid, tuple(sorted(v.items()))) for rid, v in sorted(pattern.items()))
+
+
 def _dedupe(patterns):
     seen, out = set(), []
     for pattern in patterns:
-        key = tuple((rid, tuple(sorted(v.items()))) for rid, v in sorted(pattern.items()))
+        key = _key(pattern)
         if key not in seen:
             seen.add(key)
             out.append(pattern)
@@ -446,6 +481,7 @@ def audited(state, first, unshifted):
         }
         extra = {"anomaly": report, "first_fit": summary}
         choice = presence_shift(second, choice, info, second.problem.zones)
+        choice = centred(second, choice, info, second.problem.zones)
         return result(second, choice, info, [], extra)
     first.diagnostics["anomaly"] = anomaly.report(found, "kept: no influence", **measured)
     return first
@@ -547,5 +583,6 @@ def _fit(problem, audit, session):
     if missing:
         return result(state, pick, info, missing)
     unshifted = state.compared[pick]
-    first = result(state, presence_shift(state, pick, info), info, missing)
+    shifted = presence_shift(state, pick, info)
+    first = result(state, centred(state, shifted, info), info, missing)
     return audited(state, first, unshifted) if audit else first

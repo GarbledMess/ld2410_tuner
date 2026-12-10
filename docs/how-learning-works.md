@@ -212,10 +212,24 @@ configuration exists.
 - When both human classes separate, the preferred threshold is halfway between the
   highest empty energy and the lower quartile of presence energy. Human detections take
   priority over that margin. There is no fixed minimum threshold.
+- **Leeway on both sides.** The cost cannot tell a threshold just above the loudest
+  labelled empty reading, or just below the quietest labelled presence, from one in the
+  middle of the gap. So the final choice is shifted, every searched still gate by the same
+  energy (up to 24 either way): down until empty-time error would grow, up until missed
+  presence would. It then moves to the middle of that room, the upper side on an odd split.
+  Nothing in that room is worse than the choice on either class, so no error is traded for
+  leeway. Where there is no room, because the classes overlap, the threshold stays on its
+  edge; this is the last resort, and the result reports its leeway below and above.
 - The search also tries per-gate false-positive bounds, a quiet starting point, and
   pairs that raise a noisy gate while lowering a supporting one.
 - A candidate may not make more empty periods mostly false-active than the starting
   settings (relaxed by presence priority above).
+- With little labelled presence (under four hours), selection adds a quiet-presence
+  hedge: it prefers thresholds that would still catch the labelled presence at 60% of
+  its energy. The hedge may choose between candidates, but it may not buy empty-room
+  error: a candidate whose empty-time cost is worse than the best candidate's on the
+  evidence alone, by more than the evidence band, is not chosen (nor kept as the
+  current settings). A room whose presence priority is above ×1 has no such limit.
 
 Every recorded reading is evidence: brief dips and spikes are not discarded as
 outliers. Gates with no observations keep their current threshold.

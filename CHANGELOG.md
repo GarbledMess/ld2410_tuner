@@ -1,5 +1,23 @@
 # Release notes
 
+## 1.48.0 - 2026-12-09
+
+- **Learned thresholds keep room on both sides.** Learn used to settle anywhere that scored
+  equally, which was often right at the loudest reading you labelled Empty or right at the
+  quietest you labelled Present. Then a little more noise, or someone a little quieter,
+  flipped the result. Learn now moves the result into the middle of the gap between them,
+  with as much room from your Empty labels as from your Present ones. It never makes
+  either worse to do so. Only where the two genuinely overlap does a threshold sit on an
+  edge, and the result's diagnostics then show no leeway.
+- **Rooms with little labelled presence no longer learn thresholds that are far too
+  sensitive.** Where only a few short periods were labelled Present – typically a hallway
+  or landing, where people only pass through – Learn could lower thresholds into the
+  empty room's own noise. It then triggered in most labelled Empty periods to allow for
+  quiet presence that had never been labelled. Learn still leans towards catching quiet
+  presence in such rooms, but no longer at the cost of false activity your Empty labels
+  show. Learn such rooms again (overnight learning does this) and review the result
+  before applying it.
+
 ## 1.47.1 - 2026-12-03
 
 - **Labelling several rooms and radars now asks first.** **Label time range** on the

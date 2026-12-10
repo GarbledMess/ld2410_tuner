@@ -176,6 +176,78 @@ def test_selection_cost_caps_the_quiet_prior():
     assert pick == 0
 
 
+def _emptied(cost, empty, priority=1.0):
+    """A result whose empty-time part of the cost is ``empty``."""
+    parts = {"present": {"time_fraction": 0.0, "episode_fraction": 0.0}}
+    parts["not_present"] = {"time_fraction": 0.0, "episode_fraction": empty / 100}
+    return {
+        **result(cost, occ=20, emp=20),
+        "class_components": parts,
+        "missed_weight": 5 * priority,
+    }
+
+
+def test_quiet_prior_cannot_buy_empty_time_error():
+    from tuner_under_test.engine.hybrid.selection import choose
+
+    problem, stats, pats = chooser(3, occupied=600.0)  # a hallway's few passes: weight 1
+    base = wrap([_emptied(10.0, 0.0), _emptied(5.0, 0.0), _emptied(80.0, 80.0)])
+    quiet = wrap(
+        [{"time_term": 5.0, "episode_term": 5.0}] * 2 + [{"time_term": 0, "episode_term": 0}]
+    )
+    pick, info = choose(problem, pats, base, quiet, stats)
+    assert info["selection_costs"][2] < info["selection_costs"][1]  # the prior alone prefers it
+    assert pick == 1
+    assert info["empty_limited"] == 1
+
+
+def test_a_start_that_buys_empty_time_error_is_not_kept():
+    from tuner_under_test.engine.hybrid.selection import choose
+
+    problem, stats, pats = chooser(2, occupied=600.0)
+    base = wrap([_emptied(76.0, 76.0), _emptied(0.0, 0.0)])
+    quiet = wrap([{"time_term": 0, "episode_term": 0}, {"time_term": 5.0, "episode_term": 5.0}])
+    assert choose(problem, pats, base, quiet, stats)[0] == 1
+
+
+def test_empty_time_limit_keeps_the_band_and_yields_to_presence_priority():
+    from tuner_under_test.engine.hybrid.selection import choose
+
+    problem, stats, pats = chooser(3, occupied=600.0)
+    quiet = wrap(
+        [{"time_term": 5.0, "episode_term": 5.0}] * 2 + [{"time_term": 0, "episode_term": 0}]
+    )
+    within = wrap([_emptied(10.0, 0.0), _emptied(5.0, 0.0), _emptied(5.9, 0.9)])  # band 1.0
+    assert choose(problem, pats, within, quiet, stats)[0] == 2
+    favoured = wrap([_emptied(10.0, 0.0, 2), _emptied(5.0, 0.0, 2), _emptied(80.0, 80.0, 2)])
+    assert choose(problem, pats, favoured, quiet, stats)[0] == 2
+
+
+def test_fit_on_a_hallway_does_not_trade_false_triggers_for_unlabelled_quiet_presence():
+    from tuner_under_test.engine.hybrid.engine import fit
+
+    rng = random.Random(1)
+    rows, spans, t = [], [], 0
+    for i in range(13):  # twelve short passes through eight hours of empty hallway
+        lo = t
+        for _ in range(2214 // 6):
+            flicker = rng.random() < 0.01
+            rows.append((t, t + 6, [rng.randint(15, 30) if flicker else rng.randint(3, 12)]))
+            t += 6
+        spans.append(truth(lo, t, "not_present", episode=f"e{i}"))
+        if i < 12:
+            for k in range(5):
+                rows.append((t + 6 * k, t + 6 * k + 6, [rng.randint(40, 80)]))
+            spans.append(truth(t, t + 30, episode=f"p{i}"))
+            t += 30
+    rows = [(a, b, v + [255] * 17) for a, b, v in rows]
+    got = fit(fit_problem(rows, tuple(spans), current=50))
+    assert got.diagnostics["quiet_weight"]["z"] == 1.0
+    assert got.thresholds["a"][0] >= 30  # it used to reach 23, firing in most empty periods
+    assert got.after["false_triggers"] == 0
+    assert got.after["missed_seconds"] == 0
+
+
 def _human_stats(recall, automatic=None):
     stats = {"present/human": [100.0, 100.0 * (1 - recall), 1.0, 0.0]}
     if automatic is not None:
