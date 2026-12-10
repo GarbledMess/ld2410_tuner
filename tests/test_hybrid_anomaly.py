@@ -570,6 +570,7 @@ def test_masked_audit_never_repeats_coordinate_search(monkeypatch):
 
     monkeypatch.setattr(engine, "PRESENCE_SHIFTS", ())  # This counts the audit's own replays.
     monkeypatch.setattr(engine, "PRESENCE_ROUNDS", 0)
+    monkeypatch.setattr(engine.leeway, "REACH", 0)
     rows, truth = phone_case()
     runs, original_run, original_replay = [], search._Search.run, replay.replay
     audited = []
