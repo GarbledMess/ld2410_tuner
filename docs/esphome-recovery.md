@@ -537,14 +537,14 @@ HA changes require no firmware build or flash.
 
 No option below was changed automatically:
 
-| Option                                 | Effect                                                | Tradeoff                                                                                                                                                                                               |
-| -------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Radar Timeout                          | Holds detection through quiet gaps                    | Increasing it delays vacancy and prolongs false triggers. It does not reject positive spikes.                                                                                                          |
-| `ld2410_presence_on_delay`             | Requires the radar's already-held output to remain on | Increasing it delays arrival detection. A short energy spike can still pass if radar Timeout holds it long enough.                                                                                     |
-| `ld2410_presence_off_delay`            | Adds a delay after the radar clears                   | Increasing it delays vacancy further and extends false presence.                                                                                                                                       |
-| `ld2410_gate_throttle`                 | Limits per-gate reports sent to HA                    | Faster reporting increases traffic and may improve freshness, but the tuner's approximately six-second recording cadence still cannot resolve sub-second events. It does not change radar sensitivity. |
-| `ld2410_sensor_throttle`               | Limits aggregate energy/distance reports              | Faster reporting affects telemetry traffic, not the radar's gate decision or its timeout.                                                                                                              |
-| Maximum distance / distance resolution | Changes the physical area covered by active gates     | Can exclude pets or clutter, but also people at those locations. Changing these requires a new assessment; it is not a general pet filter.                                                             |
+| Option | Effect | Tradeoff |
+| --- | --- | --- |
+| Radar Timeout | Holds detection through quiet gaps | Increasing it delays vacancy and prolongs false triggers. It does not reject positive spikes. |
+| `ld2410_presence_on_delay` | Requires the radar's already-held output to remain on | Increasing it delays arrival detection. A short energy spike can still pass if radar Timeout holds it long enough. |
+| `ld2410_presence_off_delay` | Adds a delay after the radar clears | Increasing it delays vacancy further and extends false presence. |
+| `ld2410_gate_throttle` | Limits per-gate reports sent to HA | Faster reporting increases traffic and may improve freshness, but the tuner's approximately six-second recording cadence still cannot resolve sub-second events. It does not change radar sensitivity. |
+| `ld2410_sensor_throttle` | Limits aggregate energy/distance reports | Faster reporting affects telemetry traffic, not the radar's gate decision or its timeout. |
+| Maximum distance / distance resolution | Changes the physical area covered by active gates | Can exclude pets or clutter, but also people at those locations. Changing these requires a new assessment; it is not a general pet filter. |
 
 Use Gate Rounding **1** to retain raw integer gate energies for calibration.
 Adding averaging, median filters or
