@@ -188,6 +188,7 @@ class SwitchTests(unittest.IsolatedAsyncioTestCase):
             entity_id=entity_id, device_id=device_id, domain="switch", **extra
         )
         self.states[entity_id] = types.SimpleNamespace(state=state)
+        entity_index.forget(self.runtime)  # The registry announces every change it makes.
         return entity_id
 
     async def turned_on(self, domain, service, data, **kwargs):

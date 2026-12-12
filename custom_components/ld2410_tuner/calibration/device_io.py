@@ -72,21 +72,31 @@ def _orphaned(runtime, entity_id):
     return (getattr(state, "attributes", None) or {}).get("restored") is True
 
 
+def entries(runtime, device_id):
+    """The registry entries of the radar ``device_id`` (entity_index: on a device with
+    several radars, its own and the device's shared ones)."""
+    return entity_index.read(runtime, er.async_get(runtime.hass)).by_device.get(device_id, ())
+
+
+def device_entries(runtime, device_id):
+    """Every registry entry of the Home Assistant device the radar ``device_id`` is on."""
+    index = entity_index.read(runtime, er.async_get(runtime.hass))
+    return index.devices.get(entity_index.device_of(device_id), ())
+
+
 def radar_prefixes(runtime, device_id):
-    """The entity-id prefixes of the radars whose gate entities are on ``device_id``: one
-    for a radar on its own device, several when an ESP puts more than one radar on it."""
-    entries = entity_index.read(runtime, er.async_get(runtime.hass)).by_device.get(device_id, ())
+    """The entity-id prefixes of the radar's gate entities."""
     return {
         match.group("prefix")
-        for entry in entries
+        for entry in entries(runtime, device_id)
         if (match := GATE_RE.match(entry.entity_id.split(".", 1)[1]))
     }
 
 
 def narrow(runtime, device_id, entity_ids, suffixes):
-    """Of several same-device candidates, the ones this device's radars provide: entries
-    nothing provides are dropped, then those named after a radar on the device are kept
-    (``<prefix>_<suffix>``). Each step applies only when something is left after it."""
+    """Of several candidates for one radar, the ones it provides: entries nothing provides
+    are dropped, then those named after the radar are kept (``<prefix>_<suffix>``). Each
+    step applies only when something is left after it."""
     found = list(entity_ids)
     if len(found) < 2:
         return found
@@ -98,14 +108,13 @@ def narrow(runtime, device_id, entity_ids, suffixes):
 
 
 def query_buttons(runtime, device_id):
-    """The enabled same-device Query Params buttons to press, as a tuple (empty without
-    one). An ESP with several radars on one device has one button each; Query Params only
-    reads settings, so pressing each is safe and refreshes every radar there."""
+    """The radar's enabled Query Params buttons to press, as a tuple (empty without one).
+    Where it is still unclear which is the radar's own, each is pressed: Query Params only
+    reads settings."""
     matches = [
         entry.entity_id
-        for entry in er.async_get(runtime.hass).entities.values()
-        if entry.device_id == device_id
-        and entry.domain == "button"
+        for entry in entries(runtime, device_id)
+        if entry.domain == "button"
         and not getattr(entry, "disabled_by", None)
         and entry.entity_id.endswith(tuple(f"_{suffix}" for suffix in QUERY_SUFFIXES))
     ]
@@ -137,12 +146,8 @@ def _required_numbers(runtime, device_id, keys):
         for kind in ("move", "still"):
             entity_id = runtime._find_threshold_entity(device_id, f"{gate}_{kind}")
             required[entity_id] = (0, 100)
-    for entry in er.async_get(runtime.hass).entities.values():
-        if (
-            entry.device_id == device_id
-            and entry.domain == "number"
-            and distance_kind(entry.entity_id)
-        ):
+    for entry in entries(runtime, device_id):
+        if entry.domain == "number" and distance_kind(entry.entity_id):
             required[entry.entity_id] = (2, 8)
     return required
 

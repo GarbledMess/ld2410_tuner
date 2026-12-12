@@ -4,8 +4,6 @@ import asyncio
 import math
 import time
 
-from homeassistant.helpers import entity_registry as er
-
 from . import device_io
 
 COOLDOWN_SECONDS = 60
@@ -30,22 +28,49 @@ def _configuration(runtime, device_id):
     return entities, current
 
 
-def capability(runtime, device_id, domain, suffixes):
+def capability(runtime, device_id, domain, suffixes, *, device_wide=False):
+    """The radar's one enabled ``domain`` entity named with one of ``suffixes``, else None.
+    ``device_wide`` is for a control of the whole ESP (Bluetooth): without one among the
+    radar's entities, the device's one such entity. On an ESP with several radars that
+    control can carry the name of a radar without a name prefix, and so be filed as that
+    radar's. A radar's own controls (restart, Engineering Mode) never come from the device:
+    they could be another radar's."""
+    found = _capability(runtime, device_id, device_io.entries(runtime, device_id), domain, suffixes)
+    if (
+        device_wide
+        and found is None
+        and not _named_in(device_io.entries(runtime, device_id), domain, suffixes)
+    ):
+        found = _capability(
+            runtime, device_id, device_io.device_entries(runtime, device_id), domain, suffixes
+        )
+    return found
+
+
+def _names(entry):
+    return [
+        entry.entity_id,
+        str(getattr(entry, "original_name", "") or "").lower().replace(" ", "_"),
+    ]
+
+
+def _named_in(entries, domain, suffixes):
+    return any(
+        entry.domain == domain
+        and not getattr(entry, "disabled_by", None)
+        and any(name.endswith(suffixes) for name in _names(entry))
+        for entry in entries
+    )
+
+
+def _capability(runtime, device_id, entries, domain, suffixes):
     matches = []
-    for entry in er.async_get(runtime.hass).entities.values():
-        if (
-            entry.device_id != device_id
-            or entry.domain != domain
-            or getattr(entry, "disabled_by", None)
-        ):
+    for entry in entries:
+        if entry.domain != domain or getattr(entry, "disabled_by", None):
             continue
-        names = [
-            entry.entity_id,
-            str(getattr(entry, "original_name", "") or "").lower().replace(" ", "_"),
-        ]
-        if any(name.endswith(suffixes) for name in names):
+        if any(name.endswith(suffixes) for name in _names(entry)):
             matches.append(entry.entity_id)
-    # Several radars on one ESP device each have one; prefer this radar's own.
+    # Prefer the radar's own over a left-behind entry or another radar's.
     matches = device_io.narrow(runtime, device_id, matches, suffixes)
     return matches[0] if len(matches) == 1 else None
 
@@ -118,7 +143,7 @@ async def _queries(runtime, device_id, report, button):
 
 async def _restart_steps(runtime, device_id, report, button):
     radar = capability(runtime, device_id, "button", ("radar_restart", "ld2410_restart"))
-    bluetooth = capability(runtime, device_id, "switch", ("bluetooth",))
+    bluetooth = capability(runtime, device_id, "switch", ("bluetooth",), device_wide=True)
     engineering = capability(runtime, device_id, "switch", ("engineering_mode",))
     original = _switch_state(runtime, engineering)
     for kind, entity_id in (("radar_restart", radar), ("bluetooth_cycle", bluetooth)):

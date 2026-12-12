@@ -29,9 +29,8 @@ class LearningEvidenceChanged(ValueError):
 
 
 def _find_threshold_entity(runtime, device_id: str, key: str) -> str:
-    registry = er.async_get(runtime.hass)
-    for entity in registry.entities.values():
-        if entity.domain != "number" or entity.device_id != device_id:
+    for entity in device_io.entries(runtime, device_id):
+        if entity.domain != "number":
             continue
         match = GATE_RE.match(entity.entity_id.split(".", 1)[1])
         if (

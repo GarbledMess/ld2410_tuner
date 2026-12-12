@@ -139,7 +139,8 @@ class LD2410TunerPanel extends HTMLElement {
   async _export(id, format) {
     if (format === "csv") {
       const data = await this._call("export", { device_id: id });
-      this._download(this._csv(data), `ld2410-tuner-${id}.csv`, "text/csv");
+      const name = String(id).replace(/[^A-Za-z0-9_.-]/g, "_"); // As the JSON export names it.
+      this._download(this._csv(data), `ld2410-tuner-${name}.csv`, "text/csv");
       return;
     }
     // Weeks of day files are megabytes: the server writes the file, the browser downloads it.

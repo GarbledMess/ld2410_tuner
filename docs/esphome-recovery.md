@@ -190,8 +190,16 @@ thresholds and timing diagnostics. Existing single-radar includes need no change
 For a new installation you may give every radar its own subdevice. Keep existing
 radars on their current device if preserving HA entity identity and tuner history
 is important; moving an existing radar into a new subdevice creates a different
-HA device association. Never put multiple radars' same-named gate entities on one
-HA device, as that loses the distinction the tuner needs.
+HA device association.
+
+Several radars may also share one HA device, for example an ESP whose radars are all
+on its main device with name prefixes such as `Left` and `Right`. The tuner tells them
+apart by the start of their gate entity IDs (`hall_left_g0_move_energy`,
+`hall_right_g0_move_energy`), for any number of radars. Each of a radar's own entities,
+such as its Query Params button, Timeout or Engineering Mode switch, must start the same
+way. Entities that start like no radar's (the ESP's Bluetooth or uptime) serve every
+radar on the device. Each radar takes the device's area, unless all its gate energy
+sensors are given an area of their own in Home Assistant.
 
 This revision is validated with ESPHome **2026.9.0 and 2026.9.1**. Subdevices require Home
 Assistant **2025.7 or later** ([release notes](https://www.home-assistant.io/blog/2025/07/02/release-20257)).
@@ -529,14 +537,14 @@ HA changes require no firmware build or flash.
 
 No option below was changed automatically:
 
-| Option | Effect | Tradeoff |
-| --- | --- | --- |
-| Radar Timeout | Holds detection through quiet gaps | Increasing it delays vacancy and prolongs false triggers. It does not reject positive spikes. |
-| `ld2410_presence_on_delay` | Requires the radar's already-held output to remain on | Increasing it delays arrival detection. A short energy spike can still pass if radar Timeout holds it long enough. |
-| `ld2410_presence_off_delay` | Adds a delay after the radar clears | Increasing it delays vacancy further and extends false presence. |
-| `ld2410_gate_throttle` | Limits per-gate reports sent to HA | Faster reporting increases traffic and may improve freshness, but the tuner's approximately six-second recording cadence still cannot resolve sub-second events. It does not change radar sensitivity. |
-| `ld2410_sensor_throttle` | Limits aggregate energy/distance reports | Faster reporting affects telemetry traffic, not the radar's gate decision or its timeout. |
-| Maximum distance / distance resolution | Changes the physical area covered by active gates | Can exclude pets or clutter, but also people at those locations. Changing these requires a new assessment; it is not a general pet filter. |
+| Option                                 | Effect                                                | Tradeoff                                                                                                                                                                                               |
+| -------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Radar Timeout                          | Holds detection through quiet gaps                    | Increasing it delays vacancy and prolongs false triggers. It does not reject positive spikes.                                                                                                          |
+| `ld2410_presence_on_delay`             | Requires the radar's already-held output to remain on | Increasing it delays arrival detection. A short energy spike can still pass if radar Timeout holds it long enough.                                                                                     |
+| `ld2410_presence_off_delay`            | Adds a delay after the radar clears                   | Increasing it delays vacancy further and extends false presence.                                                                                                                                       |
+| `ld2410_gate_throttle`                 | Limits per-gate reports sent to HA                    | Faster reporting increases traffic and may improve freshness, but the tuner's approximately six-second recording cadence still cannot resolve sub-second events. It does not change radar sensitivity. |
+| `ld2410_sensor_throttle`               | Limits aggregate energy/distance reports              | Faster reporting affects telemetry traffic, not the radar's gate decision or its timeout.                                                                                                              |
+| Maximum distance / distance resolution | Changes the physical area covered by active gates     | Can exclude pets or clutter, but also people at those locations. Changing these requires a new assessment; it is not a general pet filter.                                                             |
 
 Use Gate Rounding **1** to retain raw integer gate energies for calibration.
 Adding averaging, median filters or

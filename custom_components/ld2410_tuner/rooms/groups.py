@@ -4,8 +4,8 @@ from math import isfinite
 from uuid import uuid4
 
 from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import device_registry as dr
 
+from .. import entity_index
 from ..engine.hybrid.constants import DEFAULT_PRESENCE_PRIORITY, PRESENCE_PRIORITY_RANGE
 from . import sets
 
@@ -18,16 +18,15 @@ def recording_members(group, devices):
 
 
 def inventory(runtime):
-    devices = dr.async_get(runtime.hass)
     areas = {area.id: area.name for area in ar.async_get(runtime.hass).async_list_areas()}
     members = {}
     for key, item in runtime.data["devices"].items():
         if not item.get("entities"):
             continue
-        device = devices.async_get(key)
+        name, area_id = entity_index.identity(runtime, key)
         members[key] = {
-            "name": (device.name_by_user or device.name or key) if device else key,
-            "area_id": device.area_id if device else None,
+            "name": name,
+            "area_id": area_id,
             "recording_enabled": item.get("recording_enabled", True),
         }
     return areas, members

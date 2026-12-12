@@ -1,16 +1,26 @@
 # Release notes
 
-## 1.48.1 - 2026-12-12
+## 1.49.0 - 2026-12-12
 
-- **Learn recovers radars on an ESP with several radars.** When a radar's settings needed
-  recovering, Learn stopped with "Multiple Query Params buttons found; use one radar per
-  HA device" if its device had more than one Query Params button. That happens on an ESP
-  with several radars, or when a radar moved to its own subdevice and left its old button
-  behind. Recovery, Apply and timeout changes now press the radar's own Query Params button
-  (matched by its name). Buttons that nothing provides any more are ignored. Where no
-  button is clearly the radar's own, every one on the device is pressed, which is safe
-  because Query Params only reads settings. Radar Restart and the Engineering Mode switch
-  also use the radar's own entity, so recovery no longer skips them when there are several.
+- **Several radars on one ESP are separate radars.** Where an ESP puts two or more radars
+  on its main Home Assistant device, the tuner used to read them as one radar. Their gate
+  readings were recorded together, and Learn and Apply changed only one radar's thresholds.
+  Each radar is now told apart by the start of its entity IDs (`hall_left_g0_move_energy`,
+  `hall_right_g0_move_energy`), however many there are and whatever they are called. Each
+  is recorded, learned, applied and recovered on its own, and is named after the device
+  plus its own part (**Hall Sensor Left**). ESP-wide entities such as Bluetooth serve every
+  radar on the device. A radar alone on its device is unaffected and keeps its history.
+- **What happens to a merged radar.** It is listed no longer, and its recorded history is
+  kept but not shown: it mixed the radars' readings. Each new radar starts with its labels,
+  recording setting, presence sources and exclusion. They watch the same room, so the
+  labels hold for each. Record again before learning them.
+- **Radars on one ESP can cover different rooms.** A radar takes its device's area, unless
+  all its gate energy sensors have been given an area of their own in Home Assistant.
+- **Learn recovers radars on an ESP with several Query Params buttons.** Learn no longer
+  stops with "Multiple Query Params buttons found; use one radar per HA device". Recovery,
+  Apply and timeout changes press the radar's own button. Restored buttons that nothing
+  provides any more, such as one left behind when a radar moved to its own subdevice, are
+  ignored.
 
 ## 1.48.0 - 2026-12-09
 
