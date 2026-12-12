@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, patch
 import legacy_replay as replay
 import room_scenes
 import test_tuner as harness
+from homeassistant.helpers import device_registry as dr
 from sample_rows import rows_of
 from test_tuner import set_records as set_records
 from tuner_under_test.rooms import assessment, evidence, groups, intervals, jobs, truth
@@ -257,7 +258,7 @@ class GroupTests(unittest.IsolatedAsyncioTestCase):
                 name_by_user=None, name=key, area_id="office"
             )
         )
-        for module, value in ((groups.ar, areas), (groups.dr, registry)):
+        for module, value in ((groups.ar, areas), (dr, registry)):
             patcher = patch.object(module, "async_get", return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)

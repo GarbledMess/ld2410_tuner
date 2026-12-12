@@ -3,9 +3,9 @@
 from copy import deepcopy
 
 from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .. import entity_index
 from ..rooms import groups, room_sources
 from . import reference_training, sources
 
@@ -172,8 +172,7 @@ def migrate(runtime):
 
 def _legacy_default_area(runtime, target, kind):
     if kind == "radars":
-        entry = dr.async_get(runtime.hass).async_get(target)
-        return entry.area_id if entry else None
+        return entity_index.identity(runtime, target)[1]
     return groups.definitions(runtime)[2].get(target, {}).get("area_id")
 
 

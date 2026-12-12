@@ -9,7 +9,6 @@ from contextlib import asynccontextmanager
 from functools import cache
 from typing import Any
 
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .. import entity_index, gate_range
@@ -100,8 +99,7 @@ def _export_metadata(runtime, device_id):
     devices = [device_id] if device_id else list(runtime.data.get("devices", {}))
     exported = {"format": "ld2410_tuner_export_v2", "generated_at": time.time(), "devices": {}}
     exported["timing_settings"] = timing_config.settings(runtime)
-    devreg = dr.async_get(runtime.hass)
-    _export_devices(runtime, devices, devreg, registry, exported)
+    _export_devices(runtime, devices, registry, exported)
     return exported
 
 
@@ -233,9 +231,9 @@ def _snapshot_devices(runtime, registry, result):
             result["devices"][device_id] = view
 
 
-def _export_devices(runtime, devices, devreg, registry, exported):
+def _export_devices(runtime, devices, registry, exported):
     for did in devices:
-        view = _export_device(runtime, did, devreg, registry)
+        view = _export_device(runtime, did, registry)
         if view is not None:
             exported["devices"][did] = view
 
@@ -295,18 +293,18 @@ def _history_summary(runtime, device_id, device):
     }
 
 
-def _export_device(runtime, did, devreg, registry):
+def _export_device(runtime, did, registry):
     device = runtime.data.get("devices", {}).get(did)
     if not device:
         return None
-    dev = devreg.async_get(did)
+    name, area_id = entity_index.identity(runtime, did)
     histograms = runtime._ensure_histograms(device)
     state_get = cache(runtime.hass.states.get)
     current_thresholds = _snapshot_thresholds(runtime, did, registry, state_get=state_get)
 
     return {
-        "name": (dev.name_by_user or dev.name or did) if dev else did,
-        "area_id": dev.area_id if dev else None,
+        "name": name,
+        "area_id": area_id,
         "recording_enabled": device.get("recording_enabled", True),
         "automatic_apply_policy": automatic.policy(runtime, did),
         "presence_sources": sources.summary(runtime, device),
@@ -339,14 +337,7 @@ def _export_device(runtime, did, devreg, registry):
 
 
 def _snapshot_identity(runtime, device_id):
-    name = device_id
-    area_id = None
-    devreg = dr.async_get(runtime.hass)
-    dev = devreg.async_get(device_id)
-    if dev:
-        name = dev.name_by_user or dev.name or name
-        area_id = dev.area_id
-    return name, area_id
+    return entity_index.identity(runtime, device_id)
 
 
 def _snapshot_thresholds(runtime, device_id, registry, *, state_get=None):

@@ -56,6 +56,28 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
         assert self.device["configuration_recovery"]["status"] == "recovered"
         self.assert_no_threshold_writes()
 
+    async def test_two_radars_on_one_device_recover_with_this_radars_buttons(self):
+        self.unavailable()
+        own = self.entity("button.radar_query_params", state="unknown")
+        other = self.entity("button.radar_2_query_params", state="unknown")
+        self.entity("button.radar_radar_restart", state="unknown")
+        self.entity("button.radar_2_radar_restart", state="unknown")
+        pressed = []
+
+        async def call(domain, service, data, **kwargs):
+            pressed.append(data["entity_id"])
+            if data["entity_id"] == own:
+                self.restore()
+
+        self.hass.services.async_call.side_effect = call
+        await recovery.prepare_learning(self.runtime, "a")
+        assert pressed == [own]
+        assert other not in pressed
+        assert self.device["configuration_recovery"]["status"] == "recovered"
+        assert recovery.capability(self.runtime, "a", "button", ("radar_restart",)) == (
+            "button.radar_radar_restart"
+        )
+
     async def test_radar_restart_restores_engineering_without_package(self):
         self.unavailable()
         self.entity("button.radar_restart")

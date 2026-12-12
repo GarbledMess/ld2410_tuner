@@ -1,5 +1,27 @@
 # Release notes
 
+## 1.49.0 - 2026-12-12
+
+- **Several radars on one ESP are separate radars.** Where an ESP puts two or more radars
+  on its main Home Assistant device, the tuner used to read them as one radar. Their gate
+  readings were recorded together, and Learn and Apply changed only one radar's thresholds.
+  Each radar is now told apart by the start of its entity IDs (`hall_left_g0_move_energy`,
+  `hall_right_g0_move_energy`), however many there are and whatever they are called. Each
+  is recorded, learned, applied and recovered on its own, and is named after the device
+  plus its own part (**Hall Sensor Left**). ESP-wide entities such as Bluetooth serve every
+  radar on the device. A radar alone on its device is unaffected and keeps its history.
+- **What happens to a merged radar.** It is listed no longer, and its recorded history is
+  kept but not shown: it mixed the radars' readings. Each new radar starts with its labels,
+  recording setting, presence sources and exclusion. They watch the same room, so the
+  labels hold for each. Record again before learning them.
+- **Radars on one ESP can cover different rooms.** A radar takes its device's area, unless
+  all its gate energy sensors have been given an area of their own in Home Assistant.
+- **Learn recovers radars on an ESP with several Query Params buttons.** Learn no longer
+  stops with "Multiple Query Params buttons found; use one radar per HA device". Recovery,
+  Apply and timeout changes press the radar's own button. Restored buttons that nothing
+  provides any more, such as one left behind when a radar moved to its own subdevice, are
+  ignored.
+
 ## 1.48.0 - 2026-12-09
 
 - **Learned thresholds keep room on both sides.** Learn used to settle anywhere that scored
@@ -609,11 +631,11 @@ overrides), 2, 3 and 12 radar nodes.
   ready, rather than one line at a time.
 - Remember each gate's energy at the moment the radar finds or loses presence. The
   ESPHome package adds 36 Diagnostic sensors per radar, such as `G3 Move at Presence
-  Found` and `G3 Still at Presence Lost`, holding the raw gate energy from the radar
+Found` and `G3 Still at Presence Lost`, holding the raw gate energy from the radar
   frame where presence switched on or off. Home Assistant keeps every snapshot in its
   history.
 - Name the gates behind each detection. A new Diagnostic text sensor, `Presence Found
-  Gates`, lists every gate over its threshold and within Max Move or Max Still
+Gates`, lists every gate over its threshold and within Max Move or Max Still
   Distance when presence is found, for example `G3 Move, G4 Move, G4 Still`.
 - Show the per-gate threshold numbers as device configuration instead of dashboard
   controls.
@@ -706,7 +728,6 @@ storage exactly.
   corresponding history backup.
 - Use two room columns when the panel has sufficient desktop width, retain a single
   mobile column and keep room, zone and radar cards within their owning cards.
-
 
 Validation: 2,325 workspace tests passed, followed by 48 focused storage checks
 including three additional malformed-file cases; combined coverage was 97.07%.

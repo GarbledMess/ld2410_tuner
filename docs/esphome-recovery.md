@@ -190,8 +190,16 @@ thresholds and timing diagnostics. Existing single-radar includes need no change
 For a new installation you may give every radar its own subdevice. Keep existing
 radars on their current device if preserving HA entity identity and tuner history
 is important; moving an existing radar into a new subdevice creates a different
-HA device association. Never put multiple radars' same-named gate entities on one
-HA device, as that loses the distinction the tuner needs.
+HA device association.
+
+Several radars may also share one HA device, for example an ESP whose radars are all
+on its main device with name prefixes such as `Left` and `Right`. The tuner tells them
+apart by the start of their gate entity IDs (`hall_left_g0_move_energy`,
+`hall_right_g0_move_energy`), for any number of radars. Each of a radar's own entities,
+such as its Query Params button, Timeout or Engineering Mode switch, must start the same
+way. Entities that start like no radar's (the ESP's Bluetooth or uptime) serve every
+radar on the device. Each radar takes the device's area, unless all its gate energy
+sensors are given an area of their own in Home Assistant.
 
 This revision is validated with ESPHome **2026.9.0 and 2026.9.1**. Subdevices require Home
 Assistant **2025.7 or later** ([release notes](https://www.home-assistant.io/blog/2025/07/02/release-20257)).

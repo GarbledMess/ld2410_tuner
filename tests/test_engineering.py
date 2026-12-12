@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import test_tuner as harness
+from tuner_under_test import entity_index
 from tuner_under_test.runtime import engineering
 
 
@@ -21,6 +22,7 @@ class EngineeringTests(unittest.IsolatedAsyncioTestCase):
             entity_id=entity_id, device_id=device_id, domain=entity_id.split(".")[0], **extra
         )
         self.states[entity_id] = types.SimpleNamespace(state=state)
+        entity_index.forget(self.runtime)  # The registry announces every change it makes.
         return entity_id
 
     async def report_switch(self, domain, service, data, **kwargs):
@@ -59,8 +61,10 @@ class EngineeringTests(unittest.IsolatedAsyncioTestCase):
             await self.check()
         self.entity("switch.radar_engineering_mode", disabled_by="user")
         await self.check()
-        self.entity("switch.radar_engineering_mode")
-        self.entity("switch.duplicate_engineering_mode")
+        self.registry.entities.pop("switch.radar_engineering_mode")
+        # Two switches, neither named after this radar (number.radar_g<n>_...).
+        self.entity("switch.first_engineering_mode")
+        self.entity("switch.second_engineering_mode")
         await self.check()
         self.registry.entities.clear()
         self.entity("switch.other_engineering_mode", device_id="unrelated")
