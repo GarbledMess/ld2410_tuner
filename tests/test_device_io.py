@@ -165,12 +165,45 @@ class DeviceIOTests(unittest.IsolatedAsyncioTestCase):
     def test_query_discovery_ignores_other_devices_and_disabled_buttons(self):
         self.add_query("b")
         self.add_query(name="button.disabled_query_params", disabled="user")
-        self.assertIsNone(io.query_button(self.runtime, "a"))
+        self.assertEqual(io.query_buttons(self.runtime, "a"), ())
         self.add_query(name="button.valid_query_params")
-        self.assertEqual(io.query_button(self.runtime, "a"), "button.valid_query_params")
-        self.add_query(name="button.other_query_parameters")
-        with self.assertRaisesRegex(ValueError, "Multiple Query"):
-            io.query_button(self.runtime, "a")
+        self.assertEqual(io.query_buttons(self.runtime, "a"), ("button.valid_query_params",))
+
+    def test_several_radars_on_one_device_query_each_instead_of_refusing(self):
+        # An ESP with two radars on one HA device: neither button is this radar's by name.
+        first = self.add_query(name="button.hall_first_query_params")
+        second = self.add_query(name="button.hall_second_query_parameters")
+        for name in (first, second):
+            self.states[name] = types.SimpleNamespace(state="unknown", attributes={})
+        self.assertEqual(io.query_buttons(self.runtime, "a"), (first, second))
+
+    def test_the_radars_own_query_button_is_preferred(self):
+        self.configuration()  # Gate thresholds named number.radar_g<n>_...
+        own = self.add_query(name="button.radar_query_params")
+        other = self.add_query(name="button.radar_2_query_params")
+        for name in (own, other):
+            self.states[name] = types.SimpleNamespace(state="unknown", attributes={})
+        self.assertEqual(io.query_buttons(self.runtime, "a"), (own,))
+
+    def test_a_left_behind_query_button_is_ignored(self):
+        # A radar moved to its own subdevice leaves its old button restored on the ESP.
+        live = self.add_query(name="button.esp_query_params")
+        left = self.add_query(name="button.esp_radar_2_query_params")
+        self.states[live] = types.SimpleNamespace(state="unknown", attributes={})
+        self.states[left] = types.SimpleNamespace(
+            state="unavailable", attributes={"restored": True}
+        )
+        self.assertEqual(io.query_buttons(self.runtime, "a"), (live,))
+
+    async def test_refresh_presses_every_button_then_settles_once(self):
+        with patch.object(io, "SETTLE_SECONDS", 0):
+            await io.refresh_parameters(
+                self.runtime, ("button.a_query_params", "button.b_query_params")
+            )
+        pressed = [
+            call.args[2]["entity_id"] for call in self.hass.services.async_call.await_args_list
+        ]
+        self.assertEqual(pressed, ["button.a_query_params", "button.b_query_params"])
 
     def test_float_threshold_states_are_read_as_integers(self):
         self.configuration()

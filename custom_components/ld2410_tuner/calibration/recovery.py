@@ -45,6 +45,8 @@ def capability(runtime, device_id, domain, suffixes):
         ]
         if any(name.endswith(suffixes) for name in names):
             matches.append(entry.entity_id)
+    # Several radars on one ESP device each have one; prefer this radar's own.
+    matches = device_io.narrow(runtime, device_id, matches, suffixes)
     return matches[0] if len(matches) == 1 else None
 
 
@@ -163,7 +165,7 @@ async def prepare_learning(runtime, device_id):
         device["configuration_recovery"] = report
         try:
             await runtime.async_save()
-            button = device_io.query_button(runtime, device_id)
+            button = device_io.query_buttons(runtime, device_id)
             result = await _queries(runtime, device_id, report, button)
             result = result or await _restart_steps(runtime, device_id, report, button)
             report["status"] = "recovered"

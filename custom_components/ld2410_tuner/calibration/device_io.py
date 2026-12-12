@@ -12,6 +12,8 @@ from contextlib import contextmanager
 
 from homeassistant.helpers import entity_registry as er
 
+from .. import entity_index
+from ..const import GATE_RE
 from . import thresholds
 
 SETTLE_SECONDS = 1.0
@@ -57,19 +59,57 @@ def distance_kind(entity_id):
     return None
 
 
-def query_button(runtime, device_id):
-    """Select only an unambiguous, enabled, same-device Query Params button."""
+QUERY_SUFFIXES = ("query_params", "query_parameters")
+
+
+def _orphaned(runtime, entity_id):
+    """A registry entry nothing provides any more, such as a radar's old button left on the
+    ESP's main device after the radar moved to its own subdevice: Home Assistant restores
+    such entries as unavailable with ``restored`` set, or gives them no state at all."""
+    state = runtime.hass.states.get(entity_id)
+    if state is None:
+        return True
+    return (getattr(state, "attributes", None) or {}).get("restored") is True
+
+
+def radar_prefixes(runtime, device_id):
+    """The entity-id prefixes of the radars whose gate entities are on ``device_id``: one
+    for a radar on its own device, several when an ESP puts more than one radar on it."""
+    entries = entity_index.read(runtime, er.async_get(runtime.hass)).by_device.get(device_id, ())
+    return {
+        match.group("prefix")
+        for entry in entries
+        if (match := GATE_RE.match(entry.entity_id.split(".", 1)[1]))
+    }
+
+
+def narrow(runtime, device_id, entity_ids, suffixes):
+    """Of several same-device candidates, the ones this device's radars provide: entries
+    nothing provides are dropped, then those named after a radar on the device are kept
+    (``<prefix>_<suffix>``). Each step applies only when something is left after it."""
+    found = list(entity_ids)
+    if len(found) < 2:
+        return found
+    found = [e for e in found if not _orphaned(runtime, e)] or found
+    names = {
+        f"{prefix}_{suffix}" for prefix in radar_prefixes(runtime, device_id) for suffix in suffixes
+    }
+    return [e for e in found if e.split(".", 1)[1] in names] or found
+
+
+def query_buttons(runtime, device_id):
+    """The enabled same-device Query Params buttons to press, as a tuple (empty without
+    one). An ESP with several radars on one device has one button each; Query Params only
+    reads settings, so pressing each is safe and refreshes every radar there."""
     matches = [
         entry.entity_id
         for entry in er.async_get(runtime.hass).entities.values()
         if entry.device_id == device_id
         and entry.domain == "button"
         and not getattr(entry, "disabled_by", None)
-        and entry.entity_id.endswith(("_query_params", "_query_parameters"))
+        and entry.entity_id.endswith(tuple(f"_{suffix}" for suffix in QUERY_SUFFIXES))
     ]
-    if len(matches) > 1:
-        raise ValueError("Multiple Query Params buttons found; use one radar per HA device")
-    return matches[0] if matches else None
+    return tuple(narrow(runtime, device_id, matches, QUERY_SUFFIXES))
 
 
 async def _call(runtime, domain, service, data):
@@ -82,10 +122,11 @@ async def _call(runtime, domain, service, data):
         ) from error
 
 
-async def refresh_parameters(runtime, button):
+async def refresh_parameters(runtime, buttons):
     """Request settings without restarting the radar or altering Bluetooth."""
-    if button:
+    for button in buttons:
         await _call(runtime, "button", "press", {"entity_id": button})
+    if buttons:
         await asyncio.sleep(SETTLE_SECONDS)
 
 
@@ -118,7 +159,7 @@ def _missing_numbers(runtime, required):
 async def prepare_device(runtime, device_id, keys):
     """Refresh when available; refuse writes until gate pairs and limits load."""
     required = _required_numbers(runtime, device_id, keys)
-    button = query_button(runtime, device_id)
+    button = query_buttons(runtime, device_id)
     if not _missing_numbers(runtime, required):
         return button
     for _ in range(RECOVERY_ATTEMPTS):

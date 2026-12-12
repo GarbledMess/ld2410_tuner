@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.48.1 - 2026-12-12
+
+- **Learn recovers radars on an ESP with several radars.** When a radar's settings needed
+  recovering, Learn stopped with "Multiple Query Params buttons found; use one radar per
+  HA device" if its device had more than one Query Params button. That happens on an ESP
+  with several radars, or when a radar moved to its own subdevice and left its old button
+  behind. Recovery, Apply and timeout changes now press the radar's own Query Params button
+  (matched by its name). Buttons that nothing provides any more are ignored. Where no
+  button is clearly the radar's own, every one on the device is pressed, which is safe
+  because Query Params only reads settings. Radar Restart and the Engineering Mode switch
+  also use the radar's own entity, so recovery no longer skips them when there are several.
+
 ## 1.48.0 - 2026-12-09
 
 - **Learned thresholds keep room on both sides.** Learn used to settle anywhere that scored
@@ -609,11 +621,11 @@ overrides), 2, 3 and 12 radar nodes.
   ready, rather than one line at a time.
 - Remember each gate's energy at the moment the radar finds or loses presence. The
   ESPHome package adds 36 Diagnostic sensors per radar, such as `G3 Move at Presence
-  Found` and `G3 Still at Presence Lost`, holding the raw gate energy from the radar
+Found` and `G3 Still at Presence Lost`, holding the raw gate energy from the radar
   frame where presence switched on or off. Home Assistant keeps every snapshot in its
   history.
 - Name the gates behind each detection. A new Diagnostic text sensor, `Presence Found
-  Gates`, lists every gate over its threshold and within Max Move or Max Still
+Gates`, lists every gate over its threshold and within Max Move or Max Still
   Distance when presence is found, for example `G3 Move, G4 Move, G4 Still`.
 - Show the per-gate threshold numbers as device configuration instead of dashboard
   controls.
@@ -706,7 +718,6 @@ storage exactly.
   corresponding history backup.
 - Use two room columns when the panel has sufficient desktop width, retain a single
   mobile column and keep room, zone and radar cards within their owning cards.
-
 
 Validation: 2,325 workspace tests passed, followed by 48 focused storage checks
 including three additional malformed-file cases; combined coverage was 97.07%.

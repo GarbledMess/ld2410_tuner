@@ -171,7 +171,7 @@ async def write(runtime, device_id, entity_id, seconds):
         raise ValueError(f"The radar's timeout cannot be set to {seconds:g} s")
     await device_io._call(runtime, "number", "set_value", {"entity_id": entity_id, "value": value})
     await asyncio.sleep(device_io.SETTLE_SECONDS)
-    await device_io.refresh_parameters(runtime, device_io.query_button(runtime, device_id))
+    await device_io.refresh_parameters(runtime, device_io.query_buttons(runtime, device_id))
     reported = read_timing(runtime, device_id)["reported"]["timeout"]
     if reported != seconds:
         raise ValueError(
