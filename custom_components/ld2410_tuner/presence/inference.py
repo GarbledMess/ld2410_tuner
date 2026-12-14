@@ -5,6 +5,7 @@ All temporal state is bounded, JSON-serializable and independent of Learn/Apply.
 """
 
 import math
+from itertools import chain, compress
 
 MIN_REFERENCE = 20
 MODEL = "temporal_evidence_v3"
@@ -92,8 +93,9 @@ def _start_filter(temporal, now):
 def _channel_observations(values, manual, background, temporal):
     channels, details = {}, []
     ranges = temporal.setdefault("ranges", {})
+    steps = temporal.setdefault("steps", {})
     for key, value in values.items():
-        detail = _observe_channel(key, value, manual, background, ranges)
+        detail = _observe_channel(key, value, manual, background, (ranges, steps))
         if detail is not None:
             channels.setdefault(int(key[1]), []).append(detail.pop("raw_evidence"))
             details.append(detail)
@@ -255,9 +257,10 @@ def hold(temporal, confirmation, now):
     temporal["seen"] = confirmation["seen"] = now
 
 
-def _observe_channel(key, value, manual, background, ranges):
+def _observe_channel(key, value, manual, background, seen):
     if not math.isfinite(value) or not 0 <= value <= 100:
         return None
+    ranges, steps = seen
     bounds = ranges.setdefault(key, [value, value])
     bounds[0], bounds[1] = min(bounds[0], value), max(bounds[1], value)
     p = manual.get(key, {}).get("present", [])
@@ -267,7 +270,8 @@ def _observe_channel(key, value, manual, background, ranges):
         return None
     q25, q75 = quantile(baseline, 0.25), quantile(baseline, 0.75)
     tail = quantile(baseline, 0.90)
-    z = max(0.0, (value - tail) / max(2, q75 - q25))
+    step = _step(steps, key, value, (p, n, background.get(key, [])))
+    z = max(0.0, (value - tail) / max(2, step, q75 - q25))
     elevation = max(-0.6, min(3.5, (z - 1) * 1.2))
     guided = sum(p) >= MIN_REFERENCE and sum(n) >= MIN_REFERENCE
     if guided:
@@ -293,6 +297,19 @@ def _observe_channel(key, value, manual, background, ranges):
         "raw_evidence": evidence,
         "source": HUMAN_REFERENCE if guided else "background estimate",
     }
+
+
+def _step(steps, key, value, histograms):
+    """The radar's reading step on this channel: some report energy only in tens, so a quiet
+    gate with no spread would otherwise treat a single step as a large rise. Read once from
+    the references and baseline, then kept up to date with each reading."""
+    known = steps.get(key)
+    if known is None:
+        known = math.gcd(*chain.from_iterable(compress(range(len(h)), h) for h in histograms))
+    if value == int(value):
+        known = math.gcd(known, int(value))
+    steps[key] = known
+    return known
 
 
 def _confidence_cap(guided, all_guided):

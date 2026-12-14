@@ -20,7 +20,8 @@ test-results/
 
 
 # test data
-tests/data/
+# Real recordings and their dated snapshots (private: never committed)
+tests/data*/
 
 docs/superpowers/
 .pytest*

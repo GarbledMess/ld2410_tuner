@@ -55,6 +55,17 @@ CELL_CACHE_DISK_BYTES = 256 * 1024**2
 AUTOMATIC_HORIZON_DAYS = 28
 HUMAN_EVIDENCE_HOURS = 400
 
+# Noise-to-presence gaps read from all recorded time (gaps.py). Every 10-wide window of a gap
+# holds under 2.5% of the time; it starts within 30 of the histogram's peak, is at least 20
+# wide, with 30% of the time below it and 1% above. Checked on 3 weeks of 14 real radars
+# (2026-12-13): clear gaps on 5, none where quiet presence fills the middle.
+GAP_WINDOW = 10
+GAP_SPARSE = 0.025
+GAP_PEAK_REACH = 30
+GAP_MIN_WIDTH = 20
+GAP_NOISE_SHARE = 0.30
+GAP_PRESENCE_SHARE = 0.01
+
 # Label anomaly audit (2026-10-30 dev loop, exp2 hybrid_robust; tuned on the same data,
 # so optimistic). Sixty-second windows inside training labels; trimmed references;
 # suspects are sub-stretches only and capped per class and per human time.

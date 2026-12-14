@@ -583,7 +583,10 @@ def test_fit_reads_only_days_with_labels():
 
     days = LabelDays({"a": rows})
     fit(replace(fit_problem(rows, spans), days=days, end=3 * DAY))
-    assert set(days.read) == {0}
+    # The noise-to-presence gap reads every recorded day once (``gaps``); everything else
+    # reads only the labelled day.
+    assert days.read.count(1) == days.read.count(2) == 1
+    assert set(days.read) == {0, 1, 2}
 
 
 def test_horizon_clips_only_automatic_and_keeps_newest_human_labels():

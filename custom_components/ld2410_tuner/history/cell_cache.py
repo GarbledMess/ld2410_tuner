@@ -114,6 +114,36 @@ def _load_physical(stream, size, identity, channels):
     return _physical(stream, size - 4, channels)
 
 
+def _load_columns(stream, size, identity, channels):
+    """The day's checked energy columns only: no physical rows or partial cells."""
+    expected = struct.unpack("<I", _read_at(stream, size - 4, 4))[0]
+    if _checksum(stream, size - 4) != expected:
+        raise ValueError("Corrupt cell checksum")
+    stream.seek(0)
+    _, n = _header(stream, identity, channels)
+    return tuple(_read(stream, n) for _ in range(18))
+
+
+def load_columns(path, identity, channels):
+    """The cached day's 18 six-second energy columns, or None when the cache is unusable."""
+    summary_cache.worker_only()
+    path = Path(path)
+    try:
+        if not _identity(path, identity):
+            return None
+        cache = path.with_suffix(".cell")
+        size = cache.stat().st_size
+        if not _HEADER.size + 4 <= size <= CELL_CACHE_DISK_BYTES:
+            return None
+        with cache.open("rb") as stream:
+            result = _load_columns(stream, size, identity, channels)
+        if _identity(path, identity):
+            return result
+    except (OSError, ValueError, struct.error):
+        pass
+    return None
+
+
 def physical_place(path, identity, channels):
     """Rows a job has checksummed once, and where to read them again; ``None`` when unusable."""
     summary_cache.worker_only()

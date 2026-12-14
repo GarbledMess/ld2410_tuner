@@ -55,6 +55,16 @@ def _row_counts(days):
     return shared._fit_row_counts
 
 
+def _day_counts(days):
+    """The job's value counts per finished day: every fit of a Learn reads the same days."""
+    shared = getattr(days, "shared", None)
+    if shared is None:
+        return None
+    if not hasattr(shared, "_fit_day_counts"):
+        shared._fit_day_counts = {}
+    return shared._fit_day_counts
+
+
 def _physical_places(days):
     """Where this job found each finished day's checked rows: a few numbers a day."""
     shared = getattr(days, "shared", None)
@@ -133,6 +143,34 @@ class FittingDays:
             if cached is not None:
                 return cached
         return self._fold(device_id, date, channels, persistent)
+
+    def counts(self, device_id, date, channels, count):
+        """``count(columns, channels)`` of one day's six-second energy columns, worked out once
+        per job and view cutoff; a cached finished day's columns are read without its rows."""
+        memo = _day_counts(self.view._days)
+        until = getattr(self.view, "_history_until", float("inf"))
+        key = device_id, date, tuple(sorted(channels)), min(daystore.bounds(date)[1], until)
+        if memo is not None and key in memo:
+            return memo[key]
+        columns = self._columns(device_id, date, channels)
+        found = None if columns is None else count(columns, channels)
+        if memo is not None:
+            memo[key] = found
+        return found
+
+    def _columns(self, device_id, date, channels):
+        if date not in self.view._days.days(device_id):
+            return None
+        persistent = _result_identity(self.view._days, device_id, date)
+        if persistent is not None:
+            cached = cell_cache.load_columns(*persistent, channels)
+            if cached is not None:
+                return cached
+        digest = self._fold(device_id, date, channels, persistent)
+        try:
+            return digest.channels
+        finally:
+            digest.partial.close()
 
     def _fold(self, device_id, date, channels, persistent):
         start, end = daystore.bounds(date)

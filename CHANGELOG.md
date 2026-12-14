@@ -1,5 +1,30 @@
 # Release notes
 
+## 1.50.0 - 2026-12-14
+
+- **Learn reads the obvious gap between an empty room and people.** On many gates the graph
+  makes it plain: the empty room sits in a narrow band of noise at the bottom, people read
+  far above it, and almost nothing lies in between. Learn now finds that gap in every
+  recording, labelled or not, and keeps the gate's threshold inside it, clear of presence's
+  edge (or off). A wrong label can no longer pull a threshold down into the noise, where
+  the radar never turns off, or up onto the edge of presence. Labels still choose where in
+  the gap it sits, down to where the noise ends, so quiet presence just above the noise is
+  still caught.
+  Gates where quiet presence fills the middle, as in a bedroom, have no such gap and learn
+  as before.
+- **Empty labels over someone who was there are dropped.** Where a gate reads plainly
+  above its gap, someone was there, whatever the label says. That stretch, and only that
+  stretch, is left out of the Empty evidence and out of the assessment; the rest of the
+  label still counts. Before, one such label could stop Learn from ever lowering a
+  threshold that was missing people. Step-outs inside Present labels, where every gate
+  reads like the empty room, are still left out as before.
+- **Fewer false presence guesses on radars that report in steps of 10.** A quiet gate
+  that read 0 almost all the time and 10 now and then was taken to have jumped far above
+  normal when it read 10, so rooms were guessed occupied while every gate showed
+  empty-room noise. One reading step above silence no longer counts as presence. On the
+  last week of real recordings this cut such guesses from 31 to 5 hours in a kitchen and
+  from 7 hours to 12 minutes in a bedroom, without missing any clearly occupied time.
+
 ## 1.49.0 - 2026-12-12
 
 - **Several radars on one ESP are separate radars.** Where an ESP puts two or more radars

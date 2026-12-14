@@ -20,7 +20,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import anomaly, leeway, selection
+from . import anomaly, gaps, leeway, selection
 from .constants import (
     PRESENCE_ROUNDS,
     PRESENCE_SHIFTS,
@@ -494,14 +494,38 @@ def fit(problem, *, audit=True, session=None):
     and fit 1's candidates re-scored; the masked choice replaces fit 1 only when
     its selection gain on the retained labels exceeds their evidence band.
     A ``session`` lets fits of the same rows under another policy reuse their work.
+    Thresholds are first limited to each gate's noise-to-presence gap
+    (``gaps``), read from every recording of the window, labelled or not, and Empty
+    time in which a gate reads plainly above its gap is dropped (reported as
+    ``gaps.discarded_intervals``). Without evidence for both classes, gates the fit did not
+    move keep their current thresholds.
     """
+    current = normalize_pattern(problem.radars)
+    problem, dropped = gaps.bounded(problem)
+    snapped = normalize_pattern(problem.radars)
     problem = prepared(problem)
     plan = move_plan(still_carried(problem))
     searched = still_only(still_truth(problem, plan))
     if session is not None:
-        return with_moves(_fit(searched, audit, session), problem, plan.thresholds)
-    with FitSession() as own:
-        return with_moves(_fit(searched, audit, own), problem, plan.thresholds)
+        found = with_moves(_fit(searched, audit, session), problem, plan.thresholds)
+    else:
+        with FitSession() as own:
+            found = with_moves(_fit(searched, audit, own), problem, plan.thresholds)
+    found.diagnostics["gaps"] = {
+        "discarded_intervals": {gid: [list(t) for t in v] for gid, v in dropped.items()}
+    }
+    if found.diagnostics.get("status") == "insufficient":
+        return replace(found, thresholds=_unsnapped(found.thresholds, snapped, current))
+    return found
+
+
+def _unsnapped(thresholds, snapped, current):
+    """Without the evidence to judge them, gates the fit left where the gap pass moved them
+    go back to their current thresholds: a gap alone never moves a threshold."""
+    return {
+        rid: {c: current[rid][c] if t == snapped[rid][c] else t for c, t in pattern.items()}
+        for rid, pattern in thresholds.items()
+    }
 
 
 def _still_channels(radar):

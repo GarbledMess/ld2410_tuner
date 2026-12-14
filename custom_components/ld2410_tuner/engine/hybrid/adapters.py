@@ -69,6 +69,16 @@ class _Days:
             if start < high and end > low:
                 yield date
 
+    def day_counts(self, device_id, date, channels, count):
+        """``count(columns, channels)`` of one day's six-second energy columns; a whole day's
+        is reused within the job."""
+        low, high = self._bounds(device_id)
+        start, end = daystore.bounds(date)
+        if low <= start and end <= high:
+            return FittingDays(self.views[device_id]).counts(device_id, date, channels, count)
+        digest = self.digest(device_id, date, channels)
+        return None if digest is None else count(digest.channels, channels)
+
     def digest(self, device_id, date, channels):
         low, high = self._bounds(device_id)
         start, end = daystore.bounds(date)

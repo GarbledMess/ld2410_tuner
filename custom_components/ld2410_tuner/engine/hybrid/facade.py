@@ -21,7 +21,7 @@ from ...calibration.settings import KEY as WEIGHT_KEY
 from ...const import HISTORY_KEYS
 from ...history import spans
 from ...rooms import adaptive, attribution, roles
-from . import adapters, engine, fit_memo, fixed, held, reports, room_bundles
+from . import adapters, engine, fit_memo, fixed, gaps, held, reports, room_bundles
 from .diagnostics import diagnostics, diagnostics_pair
 from .scoring import masked
 from .types import FitResult
@@ -215,12 +215,17 @@ def _device_bundle(scores, problem, pattern, audit, review=None):
 
 
 def _judged(problem, result):
-    """``problem`` as the engine finally judged it: discarded anomaly time unobserved."""
+    """``problem`` as the engine finally judged it: Empty time the gap pass dropped and
+    discarded anomaly time unobserved."""
+    dropped = (result.diagnostics.get("gaps") or {}).get("discarded_intervals") or {}
     found = (result.diagnostics.get("anomaly") or {}).get("discarded_intervals") or {}
-    if not found:
+    if not dropped and not found:
         return problem
     zones = tuple(
-        masked(zone, [tuple(span) for span in found.get(zone.group_id, ())])
+        masked(
+            gaps.drop_empty(zone, [tuple(t) for t in dropped.get(zone.group_id, ())]),
+            [tuple(span) for span in found.get(zone.group_id, ())],
+        )
         for zone in problem.zones
     )
     return replace(problem, zones=zones)
