@@ -315,7 +315,8 @@ def test_seen_by_counts_missed_attributed_presence(tmp_path):
 
 
 def anomalous_trace():
-    """Presence at 80, then a 90-energy stretch labelled empty that the audit discards."""
+    """Presence at 80, then a 90-energy stretch labelled empty: plainly above the gate's
+    noise-to-presence gap, so the gap pass drops it from the Empty labels."""
     values = [80] * 100 + [0] * 10 + [90] * 40 + [0] * 250  # [0,600) [600,660) [660,900) ...
     labels = [
         {"start": 0, "end": 600, "state": "present"},
@@ -325,12 +326,12 @@ def anomalous_trace():
     return values, labels
 
 
-def test_discarded_anomaly_time_is_unobserved_in_the_report(tmp_path, fits):
+def test_discarded_empty_time_is_unobserved_in_the_report(tmp_path, fits):
     values, labels = anomalous_trace()
     report = facade.fit(worker_view(tmp_path, "r", values, labels), "r", [KEY], {KEY: 95})
     problem, result = fits[-1]
-    anomaly = report["anomaly"]
-    assert anomaly["status"] == "discarded"
+    dropped = result.diagnostics["gaps"]["discarded_intervals"]
+    assert [tuple(t) for t in next(iter(dropped.values()))] == [(660, 900)]
     training = report["training"]
     # The judge sees exactly what the fitter saw: the discarded stretch is not empty time.
     assert training["duration"]["empty_seconds"] == result.after["empty_seconds"] < 1794
@@ -338,12 +339,12 @@ def test_discarded_anomaly_time_is_unobserved_in_the_report(tmp_path, fits):
     assert training["empty_periods_failed"] == result.after["empty_periods_failed"] == 0
 
 
-def test_room_discarded_anomaly_time_is_unobserved_in_the_report(tmp_path, fits):
+def test_room_discarded_empty_time_is_unobserved_in_the_report(tmp_path, fits):
     values, labels = anomalous_trace()
     groups = {"zone": {"r": member(tmp_path, "r", values, threshold=95)}}
     report = facade.fit_set(groups, 0, 2400, {"zone": room("zone", labels)})
     _problem, result = fits[-1]
-    assert report["anomaly"]["status"] == "discarded"
+    assert result.diagnostics["gaps"]["discarded_intervals"]
     after = report["after"]["room"]
     assert report["cost_after"] == after["error_cost"] == result.after["cost"]
     assert after["empty_periods_failed"] == result.after["empty_periods_failed"]

@@ -40,6 +40,7 @@ RUNTIME_FILES = (
     "engine/hybrid/diagnostics.py",
     "engine/hybrid/diagnostic_columns.py",
     "engine/hybrid/fixed.py",
+    "engine/hybrid/gaps.py",
     "engine/hybrid/held.py",
     "engine/hybrid/leeway.py",
     "engine/hybrid/room_bundles.py",

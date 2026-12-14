@@ -238,3 +238,51 @@ def test_partial_geometry_roundtrip_is_streamed(tmp_path):
     loaded = cell_cache.load(path, identity, (0,))
     assert list(loaded.segments()) == list(digest.segments())
     assert loaded.partial._file._rolled
+
+
+def test_day_counts_are_worked_out_once_per_job_and_cutoff(tmp_path):
+    fit, days, _ = fitting(tmp_path)
+    assert getattr(days, "shared", None) is not None
+    calls = []
+
+    def count(columns, channels):
+        calls.append(channels)
+        return {c: list(map(columns[c].count, range(101))) for c in channels}
+
+    first = fit.counts("synthetic", DAY, (0,), count)
+    again = FittingDays(fit.view).counts("synthetic", DAY, (0,), count)
+    assert again == first
+    assert len(calls) == 1
+    fit.view._history_until = 1.5  # A training view: not the whole day, counted on its own.
+    clipped = FittingDays(fit.view).counts("synthetic", DAY, (0,), count)
+    assert len(calls) == 2
+    assert sum(clipped[0]) <= sum(first[0])
+
+
+def test_cached_day_counts_read_only_the_columns(tmp_path):
+    fit, days, path = fitting(tmp_path)
+    full = fit.digest("synthetic", DAY, (0,))
+    assert path.with_suffix(".cell").exists()
+    identity = days.cell_identity("synthetic", DAY)
+    assert cell_cache.load_columns(*identity, (0,)) == full.channels
+
+    def count(columns, channels):
+        return {c: list(map(columns[c].count, range(101))) for c in channels}
+
+    with (
+        patch.object(days, "open_columns", side_effect=AssertionError("decoded warm rows")),
+        patch.object(cell_cache, "_load", side_effect=AssertionError("loaded the whole cell")),
+    ):
+        found = FittingDays(fit.view).counts("synthetic", DAY, (0,), count)
+    assert found == count(full.channels, (0,))
+
+
+def test_a_corrupt_cell_gives_no_columns(tmp_path):
+    fit, days, path = fitting(tmp_path)
+    fit.digest("synthetic", DAY, (0,))
+    cell = path.with_suffix(".cell")
+    raw = bytearray(cell.read_bytes())
+    raw[len(raw) // 2] ^= 0xFF
+    cell.write_bytes(bytes(raw))
+    identity = days.cell_identity("synthetic", DAY)
+    assert cell_cache.load_columns(*identity, (0,)) is None

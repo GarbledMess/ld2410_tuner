@@ -33,6 +33,11 @@ confirm, absence about eight, and gaps over ten seconds reset it. Move and still
 same gate are treated as correlated, not two votes. Missing channels cannot certify
 absence.
 
+A gate counts as raised by how far it reads above the empty room's usual top, against how
+much the empty room's readings spread. Some radars report energy only in steps of 10, so a
+quiet gate can show no spread at all; the spread is then at least one reading step, and a
+single step above silence is not taken for presence.
+
 Before human labels exist it warms up a background estimate, which stops adapting
 during likely occupancy so a still person is less likely to become the baseline.
 Confidence is capped at 65% without human references, 80% partly guided and 98% fully
@@ -201,6 +206,26 @@ deterministic with fixed work limits, so it gives the same result on fast and sl
 machines. It is heuristic: it does not prove a global optimum or that no better
 configuration exists.
 
+- **Noise-to-presence gaps.** On a gate where the empty room and people read clearly
+  differently, the recordings show it without any labels: most of the time sits in a
+  narrow peak at the bottom (the empty room's noise), some sits well above it (people),
+  and almost none in between. Before the search, every searched gate's six-second maxima
+  over the whole learning window, labelled or not, form one histogram. Where it shows
+  such a gap (at least 20 energy wide, starting within 30 of the noise peak, with at least
+  30% of the time below it and 1% above, and under 2.5% of the time in any 10-wide
+  window inside it), the gate's threshold is limited to the gap, from its start (where
+  the noise ends) up to a quarter of the gap short of its top (presence's edge), or off,
+  and the current setting counts as the nearest allowed value. Quiet presence can read
+  thinly anywhere in the gap, so the floor is not raised past the noise's end. Labels and
+  guesses still choose where in the gap it goes. A gate whose quiet presence fills the middle
+  (often a bedroom) has no gap and is searched as before.
+- **Plainly wrong Empty time is dropped.** Empty-labelled or guessed-empty time in which a
+  gapped gate reads above its gap is someone there: that time, and only that time, is left
+  out of the Empty evidence, and the assessment leaves it out too. A present person under
+  an Empty label otherwise blocks the fix, because catching them would make that "empty"
+  period mostly false-active.
+- With too little evidence to judge both states, a gate the search does not move keeps its
+  current threshold, even if that lies outside its gap.
 - **Move gates** are set by rule: one third of the way from their empty-room noise to the
   level real arrivals reach, rounded up. Empty-room noise is the 99th percentile of
   half-hour maxima over trusted empty time (human Empty labels, plus automatic Empty

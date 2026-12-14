@@ -584,6 +584,40 @@ class InferenceTests(unittest.TestCase):
         ]
         self.assertNotIn("present", [result["label"] for result in results])
 
+    def test_one_reading_step_above_a_quantised_quiet_baseline_is_not_presence(self):
+        # These radars report energy in steps of 10: an empty gate that reads 0 nearly all the
+        # time and 10 now and then has no spread, so one step must not count as a big rise.
+        infer = sys.modules["tuner_under_test.presence.inference"].estimate_presence
+        quiet = [0] * 101
+        quiet[0], quiet[10], quiet[20] = 95, 3, 2
+        background = {"g2_still": quiet}
+        temporal = {}
+        results = [
+            infer({"g2_still": 10}, {}, background, temporal, 100 + i * 2, ["g2_still"])
+            for i in range(60)
+        ]
+        self.assertNotIn("present", [result["label"] for result in results])
+        busy = infer({"g2_still": 90}, {}, background, {}, 100, ["g2_still"])
+        self.assertEqual(busy["label"], "present")
+
+    def test_the_reading_step_follows_finer_readings(self):
+        # The step is kept between readings: a reading off the tens shows the radar reports
+        # finer energies, and a rise of 10 over silence is then a large one.
+        infer = sys.modules["tuner_under_test.presence.inference"].estimate_presence
+        quiet = [0] * 101
+        quiet[0], quiet[10], quiet[20] = 95, 3, 2
+        background = {"g2_still": quiet}
+        temporal = {}
+        infer({"g2_still": 10}, {}, background, temporal, 100, ["g2_still"])
+        self.assertEqual(temporal["steps"]["g2_still"], 10)
+        infer({"g2_still": 13}, {}, background, temporal, 102, ["g2_still"])
+        results = [
+            infer({"g2_still": 10}, {}, background, temporal, 104 + i * 2, ["g2_still"])
+            for i in range(60)
+        ]
+        self.assertEqual(temporal["steps"]["g2_still"], 1)
+        self.assertIn("present", [result["label"] for result in results])
+
     def test_novel_strong_presence_does_not_need_identical_human_example(self):
         infer = sys.modules["tuner_under_test.presence.inference"].estimate_presence
         manual = {"g0_move": {"present": self.histogram(20), "not_present": self.histogram(5)}}
